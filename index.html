@@ -140,6 +140,19 @@ textarea.inp{min-height:70px;resize:vertical}
 .pinfo b{color:var(--deep);font-size:15px}
 @keyframes bob{50%{transform:translateY(-10px) rotate(-3deg)}}
 .dots:after{content:"";animation:dots 1.4s steps(4) infinite}
+.trans{position:fixed;inset:0;z-index:65;pointer-events:none;display:none;align-items:center;justify-content:center;background:rgba(245,251,250,.96)}
+.trans img{width:min(220px,56vw);height:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.12))}
+.trans.in{display:flex;animation:trIn .16s ease-out both}
+.trans.in img{animation:chIn .3s cubic-bezier(.2,1.35,.4,1) both}
+.trans.out{display:flex;animation:trOut .28s ease-in both}
+.trans.out img{animation:chOut .28s ease-in both}
+@keyframes trIn{from{opacity:0}}
+@keyframes chIn{from{opacity:0;transform:translateY(26px) scale(.9)}}
+@keyframes trOut{to{opacity:0}}
+@keyframes chOut{to{opacity:0;transform:translateY(-14px) scale(1.04)}}
+#app.pg-in{animation:pgIn .24s ease-out}
+@keyframes pgIn{from{opacity:0}}
+.ai-bg.fade{animation:trOut .28s ease-in both}
 @keyframes dots{0%{content:""}25%{content:"．"}50%{content:"．．"}75%{content:"．．．"}}
 .toast{position:fixed;left:50%;bottom:200px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
@@ -213,6 +226,7 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
   <button class="btn ghost sm" data-act="aiStop">先停下來</button>
 </div>
 <div class="toast" id="toast"></div>
+<div class="trans" id="trans"></div>
 <input type="file" id="fileInp" accept="image/*" class="hidden">
 
 <script>
@@ -1795,10 +1809,10 @@ function showAI(label,{expect=45}={}){const g=activeGuide();$('#aiAv').innerHTML
   $('#aiAv').style.display='';if(src){pu.src=src;pu.style.display='';}else{pu.style.display='none';}
   Object.assign(PROG,{on:true,p:0,from:2,to:95,st:Date.now(),exp:expect,after:0});
   clearInterval(PROG.timer);PROG.timer=setInterval(progDraw,200);progDraw();
-  $('#aiBg').style.display='flex';}
+  $('#aiBg').classList.remove('fade');$('#aiBg').style.display='flex';}
 function hideAI(){if(!PROG.on){$('#aiBg').style.display='none';return;}
   PROG.p=100;const f=$('#pFill');if(f){f.style.width='100%';$('#pPuller').style.left='100%';$('#pPct').textContent='100%';$('#pEta').textContent='完成！';}
-  PROG.on=false;clearInterval(PROG.timer);setTimeout(()=>{if(!PROG.on)$('#aiBg').style.display='none';},450);}
+  PROG.on=false;clearInterval(PROG.timer);setTimeout(()=>{if(PROG.on)return;const b=$('#aiBg');if(!animOn()){b.style.display='none';return;}b.classList.add('fade');setTimeout(()=>{b.classList.remove('fade');if(!PROG.on)b.style.display='none';},280);},450);}
 async function askJSON(prompt,{tier='default',label=null}={}){
   if(!SAMPLE)throw {code:'not_granted'};
   const ctl=new AbortController();aiCtl=ctl;
@@ -2257,8 +2271,23 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.3.2';
-const APP_DATE='2026-11-22';
+const APP_VER='v1.3.3';
+const APP_DATE='2026-11-30';
+/* ===================== 換頁過場 ===================== */
+const ANIM_LS='negi-anim';
+function animOn(){try{return localStorage.getItem(ANIM_LS)!=='off';}catch(e){return true;}}
+function charaSrc(gid){const g=gid?guideOf(gid):activeGuide();return S.images[g.id]||BUILTIN_AVATAR[g.id]||'';}
+function pgIn(){if(!animOn())return;const a=$('#app');a.classList.remove('pg-in');void a.offsetWidth;a.classList.add('pg-in');}
+let TR=0;
+/* 一般換頁：淡入；chara:true 時角色站姿先淡入、換好畫面再淡出（約 0.6 秒） */
+function pageGo(fn,{chara=false,guide=null}={}){
+  if(TR)return;
+  if(!animOn()){fn();return;}
+  const src=chara?charaSrc(guide):'';
+  if(!src){fn();pgIn();return;}
+  const ov=$('#trans');ov.innerHTML=`<img src="${src}" alt="">`;ov.className='trans in';
+  TR=setTimeout(()=>{try{fn();}finally{ov.className='trans out';TR=setTimeout(()=>{ov.className='trans';ov.innerHTML='';TR=0;},280);}},320);
+}
 function render(){
   setTheme();
   const app=$('#app');
@@ -2650,6 +2679,8 @@ function vSettings(){
   <div class="tiny" style="margin-top:10px;line-height:1.8">${pm==='ai'?(AI==='ok'?'AI 只會從地圖上真實存在的地點裡挑選和排序，再寫推薦語，不會編出假店名。AI 沒回應或額度用完時，會自動改用免 AI 排好。':'⚠️ 還沒設定 AI 金鑰，目前會先用免 AI 模式。到下面貼上金鑰就能用 AI 加強。'):'不用金鑰、沒有次數限制。景點和餐廳都從 OpenStreetMap 抓真實資料，有維基百科條目的知名景點優先，依住宿排出順路路線。交通時間是估算的，出發當天請按「查換乘」看實際班次。'}</div>
   <button class="btn ghost sm" style="margin-top:10px" data-act="netCheck">🔧 連線檢查</button><div id="netRes" class="note-box hidden" style="margin-top:10px;white-space:pre-wrap;word-break:break-all;line-height:1.7"></div></div>
   <div class="card"><h3>🤖 AI 設定</h3>`);}
+  const an=animOn();
+  h+=`<div class="card"><h3>✨ 換頁動畫</h3><div class="chips" data-single="1" id="animPref"><button class="chip ${an?'on':''}" data-act="animPref" data-v="on">開</button><button class="chip ${!an?'on':''}" data-act="animPref" data-v="off">關</button></div><div class="tiny" style="margin-top:8px">換頁時畫面會淡入；打開行程和開啟 App 時，嚮導角色會出來打招呼。</div></div>`;
   const vis=S.profile.visited||[];
   h+=`<div class="card"><h3>👣 去過清單（${vis.length}）</h3><div class="tiny">「不想再去」的地方 AI 不會再排；「值得再去」會照常排，但優先安排新地方。</div>`;
   for(const v of vis){h+=`<div class="vis-row"><div class="grow"><b style="font-size:14px">${esc(v.name)}</b>${v.nameJa&&v.nameJa!==v.name?`<div class="tiny">${esc(v.nameJa)}</div>`:''}</div><div class="seg"><button class="${v.status==='never'?'on':''}" data-act="visSet" data-id="${v.id}" data-v="never">不想再去</button><button class="${v.status==='again'?'on':''}" data-act="visSet" data-id="${v.id}" data-v="again">值得再去</button></div><button class="icon-btn" style="width:30px;height:30px;font-size:13px" data-act="visDel" data-id="${v.id}" aria-label="刪除">✕</button></div>`;}
@@ -2771,8 +2802,8 @@ function chipVal(id){return [...document.querySelectorAll('#'+id+' .chip.on')].m
 
 /* ===================== 動作 ===================== */
 const A={
-  go:el=>{S.view=el.dataset.v;render.keep=false;render();window.scrollTo(0,0);},
-  goHome:()=>{pickHome();S.view='home';S.tripId=null;render.keep=false;render();window.scrollTo(0,0);},
+  go:el=>{const v=el.dataset.v;pageGo(()=>{S.view=v;render.keep=false;render();window.scrollTo(0,0);});},
+  goHome:()=>pageGo(()=>{pickHome();S.view='home';S.tripId=null;render.keep=false;render();window.scrollTo(0,0);}),
   closeSheet,
   aiSave:()=>{const key=$('#aiKey').value.trim();const old=aiCfg();const c={provider:chipVal('aiProv')[0]||'gemini',key,model:cleanModel($('#aiModel').value),autoModel:old.key===key?old.autoModel:''};setAiCfg(c);if(AI_MODE!=='claude')useKeyAI();render();toast(key?'AI 金鑰存好了':'已清除金鑰');},
   addMidFlight:()=>{const box=$('#midFlights');if(box)box.insertAdjacentHTML('beforeend',midRowHTML({day:Math.min(2,Math.max(1,(+(($('#nDays')||{}).value||3))-2))}));},
@@ -2848,6 +2879,7 @@ dep、arr 是各自機場的當地時間（24 小時制）。查不到或不確�
     else lines.push('（沒有貼 AI 金鑰，跳過 AI 檢查）');
     lines.push('\n有 ❌ 的話，把這段截圖給 Claude');show();
   },
+  animPref:el=>{try{localStorage.setItem(ANIM_LS,el.dataset.v);}catch(e){}render();toast(el.dataset.v==='off'?'已關閉換頁動畫':'已開啟換頁動畫');},
   planPref:el=>{try{localStorage.setItem(PLAN_LS,el.dataset.v);}catch(e){}render();toast(el.dataset.v==='ai'?(AI==='ok'?'改用 AI 加強模式':'改用 AI 加強模式（要先貼金鑰才會生效）'):'改用免 AI 模式');},
   aiClear:()=>{setAiCfg({});if(AI_MODE!=='claude')useKeyAI();render();toast('已清除金鑰');},
   aiTest:async()=>{
@@ -2896,7 +2928,7 @@ dep、arr 是各自機場的當地時間（24 小時制）。查不到或不確�
         const names=[...new Set(dc)];const inDest=NegiOSM.splitCities(t.dest);if(names.some(x=>!inDest.includes(x)))t.dest=names.join('+');}t.mustEat=w.mustEat||[];t.local=!!w.local;
       if(w.must.length)t.mustGo=[t.mustGo,...w.must.filter(x=>!t.mustGo.includes(x))].filter(Boolean).join('、');if(w.avoid.length)t.avoid=w.avoid;}
     applyDrive(t,chipVal('nDrive')[0]||'0');midAddCities(t);resolveCustomAp(t);
-    S.trips.unshift(t);saveTrip(t);S.tripId=t.id;S.view='trip';S.tab='plan';S.dayIdx=0;S.mapDay=-1;S.mapSel=null;S.food={q:'',day:0,list:null};S.passText='';render.keep=false;render();window.scrollTo(0,0);
+    S.trips.unshift(t);saveTrip(t);S.tripId=t.id;S.view='trip';S.tab='plan';S.dayIdx=0;S.mapDay=-1;S.mapSel=null;S.food={q:'',day:0,list:null};S.passText='';render.keep=false;render();pgIn();window.scrollTo(0,0);
     const go=el.dataset.ai==='1';
     if(t.stays.length&&freeOK()&&go){aiPlan({mode:'all'});}
     else if(t.stays.length&&(AI==='ok'||freeOK())){
@@ -2904,9 +2936,9 @@ dep、arr 是各自機場的當地時間（24 小時制）。查不到或不確�
       Promise.all(t.stays.map(x=>aiLocateStay(x,t))).finally(()=>{if(go){hideAI();aiPlan({mode:'all'});}});
     }else if(go)aiPlan({mode:'all'});
   },
-  openTrip:el=>{S.tripId=el.dataset.id;S.view='trip';S.tab='plan';S.dayIdx=0;S.mapDay=-1;S.mapSel=null;S.food={q:'',day:0,list:null};S.passText='';render.keep=false;render();window.scrollTo(0,0);},
-  tab:el=>{S.tab=el.dataset.v;render.keep=false;render();window.scrollTo(0,0);},
-  day:el=>{const wasDown=window.scrollY>200;S.dayIdx=+el.dataset.i;render();if(wasDown)window.scrollTo(0,0);},
+  openTrip:el=>{const id=el.dataset.id;const t=S.trips.find(x=>x.id===id);pageGo(()=>{S.tripId=id;S.view='trip';S.tab='plan';S.dayIdx=0;S.mapDay=-1;S.mapSel=null;S.food={q:'',day:0,list:null};S.passText='';render.keep=false;render();window.scrollTo(0,0);},{chara:true,guide:(t&&t.guide)||S.profile.activeGuide});},
+  tab:el=>{const v=el.dataset.v;pageGo(()=>{S.tab=v;render.keep=false;render();window.scrollTo(0,0);});},
+  day:el=>{const wasDown=window.scrollY>200;S.dayIdx=+el.dataset.i;render();pgIn();if(wasDown)window.scrollTo(0,0);},
   mapDay:el=>{S.mapDay=+el.dataset.i;S.mapSel=null;render();},
   mapPt:el=>{S.mapSel=S.mapSel===el.dataset.id?null:el.dataset.id;render();},
   oneClick:()=>{
@@ -3044,7 +3076,7 @@ function shrink(file,max=360){return new Promise((res,rej)=>{const img=new Image
 /* ===================== 啟動 ===================== */
 lsLoad();
 pickHome();
-render();
+pageGo(render,{chara:true});
 initCloud();
 initAI();
 </script>
