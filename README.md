@@ -6,8 +6,7 @@ A mobile-first trip planner for Japan. Pick cities, days and who you're travelli
 
 **👉 線上試用：https://miku-ouo.github.io/negi-travel-web/**
 
-<!-- 截圖放在 docs/ 資料夾後，把下面這行的註解拿掉 -->
-<!-- ![蔥蔥旅行截圖](docs/screenshot.png) -->
+<img src="docs/screenshot.jpg" alt="蔥蔥旅行首頁" width="300">
 
 ## 功能
 
