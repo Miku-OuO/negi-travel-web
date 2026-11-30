@@ -1,0 +1,68 @@
+# 🧅 蔥蔥旅行 Negi Travel
+
+用手機就能用的日本旅遊行程規劃網頁。選好城市、天數和旅伴類型，就會從地圖抓真實景點和餐廳，自動排出每天的行程，也可以讓 AI 幫你挑選、寫推薦語。
+
+A mobile-first trip planner for Japan. Pick cities, days and who you're travelling with, and it builds a day-by-day itinerary from real OpenStreetMap places, with optional AI suggestions.
+
+**👉 線上試用：https://miku-ouo.github.io/negi-travel-web/**
+
+<!-- 截圖放在 docs/ 資料夾後，把下面這行的註解拿掉 -->
+<!-- ![蔥蔥旅行截圖](docs/screenshot.png) -->
+
+## 功能
+
+- **一鍵排行程**：依城市、天數、步調（悠閒／剛好／緊湊）和興趣標籤，自動排上午、午餐、下午、晚餐、晚上
+- **依旅伴調整**：親子、長輩、朋友、情侶等不同族群，有不同的步行距離和景點安排
+- **真實地點資料**：景點、餐廳來自 OpenStreetMap 和 Wikidata，不是 AI 憑空編出來的
+- **AI 推薦（選用）**：可接 Gemini 或 Claude，從真實候選清單中挑選、排序、寫推薦語
+- **地圖與路線**：每天的路線、交通方式、計程車費估算，可跳到 Google 地圖或 Yahoo!乗換案内
+- **天氣預報**：顯示旅行日期的天氣
+- **住宿與花費**：記錄住宿、每天花費、交通費，並試算周遊券划不划算
+- **去過清單**：標記去過的地方
+- **匯出 PDF**：把整趟行程印成漂亮的 A4 行程表
+- **旅伴嚮導**：初音ミク、鏡音リン・レン、巡音ルカ、MEIKO、KAITO，或原創吉祥物「蔥蔥」陪你規劃
+
+## 使用方式
+
+不用安裝，直接打開上面的網址就能用。手機上可以「加入主畫面」，用起來就像 App。
+
+在自己電腦上執行：
+
+```bash
+git clone https://github.com/Miku-OuO/negi-travel-web.git
+cd negi-travel-web
+# 直接用瀏覽器打開 index.html，或啟動一個本機伺服器：
+python3 -m http.server 8000
+# 然後打開 http://localhost:8000
+```
+
+### 設定 AI（選用）
+
+不設定 AI 也能排行程。想讓 AI 幫忙挑選和寫推薦語：
+
+1. 到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，建立一把 API 金鑰
+2. 在 App 的「🤖 AI 設定」貼上金鑰
+
+金鑰只存在你自己瀏覽器的 localStorage，不會上傳到其他地方。
+
+## 技術說明
+
+- 單一 `index.html`，純 HTML／CSS／JavaScript，不需要建置步驟
+- 資料都存在瀏覽器的 localStorage
+- 使用的公開服務：
+  - [OpenStreetMap](https://www.openstreetmap.org/)（Overpass API、Nominatim）：景點與餐廳
+  - [Photon](https://photon.komoot.io/)：地點搜尋
+  - [Wikidata](https://www.wikidata.org/)：景點補充資料
+  - [OSRM](https://project-osrm.org/)：路線
+  - [Open-Meteo](https://open-meteo.com/)：天氣
+  - [Leaflet](https://leafletjs.com/)、國土地理院地圖：地圖顯示
+
+## 參與貢獻
+
+歡迎提 [Issue](https://github.com/Miku-OuO/negi-travel-web/issues) 回報問題或建議新功能，也歡迎送 Pull Request。
+
+## 授權
+
+- 程式碼以 [MIT License](LICENSE) 授權。
+- 初音ミク等角色圖片與名稱屬於 © Crypton Future Media, INC.（[piapro.net](https://piapro.net)），依其[角色使用規範](https://piapro.net/intl/en_for_creators.html)以非商業方式使用，**不包含**在 MIT 授權內。
+- 地圖資料 © OpenStreetMap contributors。
