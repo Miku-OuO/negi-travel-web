@@ -2319,7 +2319,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.6.3';
+const APP_VER='v1.6.4';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -2402,11 +2402,40 @@ function picQuery(it){
   if(it.wikipedia)return {key:'wp:'+it.wikipedia,q:{wikipedia:it.wikipedia}};
   const J=window.JP_FOOD;
   if(J&&(isFoody(it)||it.kind==='cafe')){
-    const f=J.findFood(nm+' '+(it.note||''))||(it.kind==='cafe'?J.foodByKey('sweets'):null);
-    return f?{key:'food:'+f[0],q:{wikipedia:'ja:'+f[2]}}:null;
+    const txt=nm+' '+(it.nameJa||'')+' '+(it.note||'');
+    const f=(isRamenShop(txt)&&J.foodByKey('ramen'))||J.findFood(txt)||shopFood(txt)||(it.kind==='cafe'?J.foodByKey('sweets'):null);
+    if(!f)return null;
+    if(f[0]==='ramen'){const r=ramenType(it);if(r)return {key:'food:ramen-'+r[0],q:{wikipedia:'ja:'+r[1]},alt:['ja:ラーメン']};}
+    return {key:'food:'+f[0],q:{wikipedia:'ja:'+f[2]}};
   }
   if(/^(早餐|午餐|晚餐|點心|宵夜)：/.test(nm))return null;
   const n=it.nameJa||nm;return {key:'nm:'+n,q:{wikipedia:'ja:'+n}};
+}
+// 拉麵分口味：店名／說明裡的字 → 知名店家 → 地區（九州多豚骨、札幌多味噌）
+const RAMEN_TYPES=[
+  ['jiro','ラーメン二郎',/二郎/],
+  ['iekei','家系ラーメン',/家系|吉村家|杉田家|壱角家|町田商店|魂心家|武蔵家|王道家|末廣家|ラーメン.{0,4}家$/],
+  ['tantan','担担麺',/担々|担担|擔擔|坦々|タンタン/],
+  ['paitan','鶏白湯ラーメン',/鶏白湯|雞白湯|天下一品|鶏そば|鶏ソバ|雞湯/],
+  ['tonkotsu','豚骨ラーメン',/豚骨|とんこつ|トンコツ|豬骨|博多|長浜|長濱|久留米|一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|ShinShin|しばらく|秀ちゃん|大砲|山小屋|味千|桂花|黒亭|こむらさき|豚王|田中商店|名島亭|元祖長浜屋|一竜/],
+  ['miso','味噌ラーメン',/味噌|みそ|ミソ|すみれ|純連|白樺山荘|彩未|けやき|麺屋雪風|札幌ラーメン/],
+  ['shio','塩ラーメン',/塩|しお|鹽|函館/],
+  ['shoyu','醤油ラーメン',/醤油|醬油|しょうゆ|中華そば|喜多方|尾道|富山ブラック|旭川|佐野|竹岡/]
+];
+// 店名就看得出是拉麵店（らーめん、麺屋、中華そば、有名連鎖店）
+function isRamenShop(s){const R=window.JP_FOOD.foodByKey('ramen');
+  return R[1].test(s)||R[3].test(s)||/豚骨|とんこつ|一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|天下一品|二郎|家系|壱角家|町田商店|魂心家|純連|担々麺|担担麺|擔擔麵/.test(s);}
+// 用日文店名找料理種類（取最長的符合）
+function shopFood(s){let best=null,bl=0;for(const f of window.JP_FOOD.FOODS){const m=s.match(f[3]);if(m&&m[0].length>bl){best=f;bl=m[0].length;}}return bl>=2?best:null;}
+function ramenType(it){
+  const s=[it.name,it.nameJa,it.note].filter(Boolean).join(' ');
+  for(const r of RAMEN_TYPES)if(r[2].test(s))return r;
+  const la=+it.lat,ln=+it.lng;
+  if(isNum(la)&&isNum(ln)){
+    if(la>30.9&&la<34.1&&ln>128.5&&ln<132.1)return RAMEN_TYPES.find(r=>r[0]==='tonkotsu');   // 九州
+    if(la>42.8&&la<43.25&&ln>141.1&&ln<141.6)return RAMEN_TYPES.find(r=>r[0]==='miso');      // 札幌
+  }
+  return null;
 }
 function picHTML(it){
   const pq=picQuery(it);const icon=(KIND[it.kind]||KIND.spot)[0];
@@ -2419,7 +2448,8 @@ const picBusy={};let picRun=0;const picQ=[];
 function picPump(){
   while(picRun<3&&picQ.length){
     const job=picQ.shift();picRun++;
-    Promise.race([NegiOSM.wiki(job.q),new Promise(r=>setTimeout(()=>r(undefined),9000))]).then(w=>{
+    const look=async()=>{let w=await NegiOSM.wiki(job.q);for(const a of (job.alt||[])){if(w&&w.img)break;const w2=await NegiOSM.wiki({wikipedia:a});if(w2)w=w2;}return w;};
+    Promise.race([look(),new Promise(r=>setTimeout(()=>r(undefined),12000))]).then(w=>{
       if(w===undefined){delete picBusy[job.key];return;}           // 逾時：下次再試
       PIC[job.key]={u:(w&&w.img)||'',t:Date.now()};picSave();
       if(w&&w.img)document.querySelectorAll('.pic[data-pk="'+CSS.escape(job.key)+'"]').forEach(el=>{
