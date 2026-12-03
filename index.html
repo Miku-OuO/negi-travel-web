@@ -85,7 +85,9 @@ textarea.inp{min-height:70px;resize:vertical}
 .item .tm{font-size:12px;color:var(--deep);font-weight:700}
 .item .grow{min-width:0}
 .item .pic{width:76px;height:76px;border-radius:12px;flex:none;align-self:center;background:var(--soft);display:grid;place-items:center;font-size:28px;overflow:hidden;opacity:.85}
+.item .pic{position:relative}
 .item .pic img{width:100%;height:100%;object-fit:cover;display:block;animation:picIn .35s ease}
+.item .pic .pl{position:absolute;left:0;right:0;bottom:0;z-index:1;font-size:10.5px;line-height:1.25;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.62));padding:8px 4px 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .pic.has{opacity:1;background:#eee}
 @keyframes picIn{from{opacity:0}to{opacity:1}}
 .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--deep);margin-right:4px;vertical-align:1px}
@@ -2319,7 +2321,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.6.5';
+const APP_VER='v1.6.6';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -2405,45 +2407,79 @@ function picQuery(it){
     const txt=nm+' '+(it.nameJa||'')+' '+(it.note||'');
     const f=(isRamenShop(txt)&&J.foodByKey('ramen'))||J.findFood(txt)||shopFood(txt)||(it.kind==='cafe'?J.foodByKey('sweets'):null);
     if(!f)return null;
-    if(f[0]==='ramen'){const r=ramenType(it);if(r)return {key:'food:ramen2-'+r[0],q:{wikipedia:r[1][0]},alt:r[1].slice(1),ramen:true};}
+    if(f[0]==='ramen'||f[0]==='tsukemen'){const r=ramenType(it)||(f[0]==='tsukemen'?RT.tsukemen:null);if(r)return {key:'food:ramen3-'+r[0],q:{wikipedia:r[2][0]},alt:r[2].slice(1),ramen:true,label:r[1]};}
     return {key:'food:'+f[0],q:{wikipedia:'ja:'+f[2]}};
   }
   if(/^(早餐|午餐|晚餐|點心|宵夜)：/.test(nm))return null;
   const n=it.nameJa||nm;return {key:'nm:'+n,q:{wikipedia:'ja:'+n}};
 }
-// 拉麵分口味：店名／說明裡的字 → 知名店家 → 地區（九州多豚骨、札幌多味噌）
-// 照片用代表性的維基百科條目（「豚骨ラーメン」會轉到一般的「ラーメン」＝醬油拉麵照片，所以改用博多ラーメン）
+// 拉麵分口味：①店名／說明裡寫的口味 → ②認得的店家 → ③店在哪一區（各地的代表口味）→ ④一般拉麵
+// 照片用代表性的維基百科條目；如果抓到的照片跟一般「ラーメン」（醬油拉麵）一樣，就換下一個條目
+// 每一種：[代號, 顯示名稱, 維基百科條目（依序試）, 口味用字（確定是拉麵店才看）, 店家名稱（看到就知道是拉麵店）]
 const RAMEN_TYPES=[
-  ['jiro',['ja:ラーメン二郎','ja:二郎系ラーメン'],/二郎/],
-  ['iekei',['ja:家系ラーメン'],/家系|吉村家|杉田家|壱角家|町田商店|魂心家|武蔵家|王道家|末廣家|ラーメン.{0,4}家$/],
-  ['tantan',['ja:担担麺'],/担々|担担|擔擔|坦々|タンタン/],
-  ['paitan',['ja:鶏白湯ラーメン','ja:天下一品'],/鶏白湯|雞白湯|天下一品|鶏そば|鶏ソバ|雞湯/],
-  ['tonkotsu',['ja:博多ラーメン','ja:久留米ラーメン','en:Tonkotsu ramen'],/豚骨|とんこつ|トンコツ|豬骨|博多|長浜|長濱|久留米|一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|ShinShin|しばらく|秀ちゃん|大砲|山小屋|味千|桂花|黒亭|こむらさき|豚王|田中商店|名島亭|元祖長浜屋|一竜/],
-  ['miso',['ja:札幌ラーメン','ja:味噌ラーメン'],/味噌|みそ|ミソ|すみれ|純連|白樺山荘|彩未|けやき|麺屋雪風|札幌ラーメン/],
-  ['shio',['ja:函館ラーメン','ja:塩ラーメン'],/塩|しお|鹽|函館/],
-  ['shoyu',['ja:東京ラーメン'],/醤油|醬油|しょうゆ|中華そば|喜多方|尾道|富山ブラック|旭川|佐野|竹岡/]
+  ['tsukemen','沾麵',['ja:つけ麺','ja:大勝軒'],/つけ麺|つけめん|沾麵|沾麺/,/六厘舎|とみ田|大勝軒|舎鈴|三田製麺所|つじ田|風雲児|やすべえ|頑者|道\s*つけ麺/],
+  ['abura','油拌麵',['ja:油そば','ja:まぜそば'],/油そば|まぜそば|混ぜそば|汁なし|油拌麵|乾拌麵|台湾まぜそば/,/油組|アブラ学会|麺屋はなび|ぶぶか|歌志軒/],
+  ['jiro','二郎系',['ja:ラーメン二郎','ja:二郎系ラーメン'],/二郎|マシマシ|ガッツリ/,/二郎|豚山|ラーメン荘|千里眼|用心棒|立川マシマシ|ラーメン凛|蓮爾|ばんから/],
+  ['iekei','家系（豚骨醬油）',['ja:家系ラーメン'],/家系|ラーメン.{0,4}家$|らーめん.{0,4}家$/,/家系|吉村家|杉田家|本牧家|六角家|壱角家|町田商店|魂心家|武蔵家|王道家|末廣家|寿々喜家|介一家|まこと家|はじめ家/],
+  ['mouko','辛味噌（中本）',['ja:蒙古タンメン中本','ja:タンメン'],/蒙古/,/中本/],
+  ['tantan','擔擔麵',['ja:担担麺'],/担々|担担|擔擔|坦々|タンタン|担々麺/,/175°DENO|キング軒|阿吽/],
+  ['taiwan','台灣拉麵（名古屋）',['ja:台湾ラーメン'],/台湾ラーメン|台灣拉麵/,/味仙/],
+  ['tanmen','湯麵（蔬菜）',['ja:タンメン'],/タンメン|湯麵|湯麺/,/トナリ|タンメンしゃきしゃき|日高屋/],
+  ['hiyashi','中華涼麵',['ja:冷やし中華'],/冷やし中華|涼麵|冷麺/,/(?!)/],
+  ['paitan','雞白湯',['ja:鶏白湯ラーメン','ja:天下一品'],/鶏白湯|雞白湯|鶏そば|鶏ソバ|雞湯|鶏パイタン|こってり/,/天下一品|篝|鶏々|銀座\s*八五/],
+  ['niboshi','小魚乾（煮干）',['ja:煮干しラーメン','ja:津軽ラーメン'],/煮干|にぼし|ニボシ|小魚乾/,/凪|すごい煮干|伊吹|長尾中華そば|たかはし|ラーメン燈郎/],
+  ['seabura','背脂醬油',['ja:燕三条系ラーメン','ja:背脂'],/背脂|せあぶら|燕三条/,/杭州飯店|ホープ軒|魁力屋|ますたに|天天有|弁慶|ラーメン福/],
+  ['black','富山黑拉麵',['ja:富山ブラック'],/ブラック|黒醤油|黑醬油/,/大喜|いろは|新福菜館/],
+  ['kitakata','喜多方（醬油）',['ja:喜多方ラーメン'],/喜多方/,/坂内|源来軒|まこと食堂/],
+  ['shirakawa','白河（醬油）',['ja:白河ラーメン'],/白河/,/とら食堂/],
+  ['sano','佐野（醬油）',['ja:佐野ラーメン'],/佐野/,/(?!)/],
+  ['asahikawa','旭川（醬油）',['ja:旭川ラーメン'],/旭川/,/蜂屋|青葉|梅光軒|天金/],
+  ['onomichi','尾道（醬油）',['ja:尾道ラーメン'],/尾道/,/朱華園|つたふじ/],
+  ['wakayama','和歌山（豚骨醬油）',['ja:和歌山ラーメン'],/和歌山/,/井出商店|丸高|まるイ/],
+  ['tokushima','德島（豚骨醬油）',['ja:徳島ラーメン'],/徳島|德島/,/いのたに|東大|ふく利/],
+  ['hachioji','八王子（醬油）',['ja:八王子ラーメン'],/八王子/,/(?!)/],
+  ['takeoka','竹岡式（醬油）',['ja:竹岡式ラーメン'],/竹岡/,/梅乃家/],
+  ['kumamoto','熊本豚骨（蒜油）',['ja:熊本ラーメン','ja:玉名ラーメン'],/熊本|玉名|マー油|黒マー油/,/味千|桂花|黒亭|天外天|大黒ラーメン/],
+  ['kagoshima','鹿兒島豚骨',['ja:鹿児島ラーメン','ja:博多ラーメン'],/鹿児島|鹿兒島/,/豚とろ|鷹|のぼる屋|くろいわ|こむらさき/],
+  ['kurume','久留米豚骨',['ja:久留米ラーメン','ja:博多ラーメン'],/久留米/,/大砲|丸星|沖食堂|大龍|南京千両/],
+  ['tonkotsu','豚骨',['ja:博多ラーメン','ja:長浜ラーメン','ja:久留米ラーメン','en:Tonkotsu ramen'],/豚骨|とんこつ|トンコツ|豬骨|博多|長浜|長濱/,/一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|ShinShin|シンシン|しばらく|秀ちゃん|山小屋|豚王|田中商店|名島亭|元祖長浜屋|一竜|だるま|ナンバーワン|膳\s*ラーメン|ばりきや|一龍/],
+  ['miso','味噌',['ja:札幌ラーメン','ja:味噌ラーメン'],/味噌|みそ|ミソ|札幌/,/すみれ|純連|白樺山荘|彩未|けやき|麺屋雪風|味の三平|田所商店|花道|味噌乃家|ど・みそ|萬馬軒/],
+  ['shio','鹽味',['ja:函館ラーメン','ja:塩ラーメン'],/塩|しお|鹽|函館/,/山頭火|あじさい|星龍軒|ちゃーしゅうや武蔵/],
+  ['shoyu','醬油',['ja:東京ラーメン'],/醤油|醬油|しょうゆ|中華そば|支那そば|しなそば/,/春木屋|丸長|荻窪|ホープ軒本舗|満来|大勝軒\s*永福/]
 ];
-// 店名就看得出是拉麵店（らーめん、麺屋、中華そば、有名連鎖店）
+// 地區代表口味：店名看不出來時，用店的位置判斷（[緯度, 經度, 半徑公里, 口味]，由小範圍往大範圍比）
+const RAMEN_AREAS=[
+  [33.32,130.51,10,'kurume'],[32.80,130.71,15,'kumamoto'],[32.93,130.56,8,'kumamoto'],[31.59,130.56,15,'kagoshima'],
+  [33.59,130.40,18,'tonkotsu'],[43.06,141.35,20,'miso'],[41.77,140.73,15,'shio'],[43.77,142.36,15,'asahikawa'],
+  [37.65,139.87,8,'kitakata'],[37.13,140.21,8,'shirakawa'],[36.31,139.58,8,'sano'],[34.23,135.17,12,'wakayama'],
+  [34.07,134.55,12,'tokushima'],[34.41,133.20,8,'onomichi'],[36.70,137.21,12,'black'],[37.65,138.93,12,'seabura'],
+  [35.66,139.32,8,'hachioji'],[35.26,139.86,6,'takeoka'],[40.82,140.74,30,'niboshi'],[40.60,140.46,15,'niboshi']
+];
+const RT=Object.fromEntries(RAMEN_TYPES.map(r=>[r[0],r]));
+// 店名就看得出是拉麵店（らーめん、麺屋、中華そば、有名店家）
 function isRamenShop(s){const R=window.JP_FOOD.foodByKey('ramen');
-  return R[1].test(s)||R[3].test(s)||/豚骨|とんこつ|一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|天下一品|二郎|家系|壱角家|町田商店|魂心家|純連|担々麺|担担麺|擔擔麵/.test(s);}
+  return R[1].test(s)||R[3].test(s)||RAMEN_STRONG.test(s);}
+// 只看名字就確定是拉麵店的字（太普通的店名如「鷹」「東大」「青葉」不放這裡，只在確定是拉麵店後用來分口味）
+const RAMEN_STRONG=/豚骨|とんこつ|つけ麺|つけめん|油そば|まぜそば|担々麺|担担麺|擔擔麵|タンメン|台湾ラーメン|冷やし中華|一蘭|一風堂|無鉄砲|無鐵砲|一幸舎|一双|暖暮|天下一品|二郎|豚山|家系|吉村家|壱角家|町田商店|魂心家|武蔵家|王道家|六厘舎|とみ田|大勝軒|舎鈴|三田製麺所|つじ田|蒙古タンメン|味千|桂花|黒亭|純連|山頭火|井出商店|魁力屋|ホープ軒|新福菜館|西町大喜|坂内食堂|ラーメン坂内|とら食堂|味仙|すごい煮干|凪\s*(?:新宿|渋谷|ゴールデン)|一燈|一竜|元祖長浜屋|ShinShin/;
 // 用日文店名找料理種類（取最長的符合）
 function shopFood(s){let best=null,bl=0;for(const f of window.JP_FOOD.FOODS){const m=s.match(f[3]);if(m&&m[0].length>bl){best=f;bl=m[0].length;}}return bl>=2?best:null;}
 function ramenType(it){
   const s=[it.name,it.nameJa,it.note].filter(Boolean).join(' ');
-  for(const r of RAMEN_TYPES)if(r[2].test(s))return r;
-  const la=+it.lat,ln=+it.lng;
+  for(const r of RAMEN_TYPES)if(r[3].test(s))return r;     // ① 寫明口味
+  for(const r of RAMEN_TYPES)if(r[4].test(s))return r;     // ② 認得的店
+  const la=+it.lat,ln=+it.lng;                              // ③ 地區
   if(isNum(la)&&isNum(ln)){
-    if(la>30.9&&la<34.1&&ln>128.5&&ln<132.1)return RAMEN_TYPES.find(r=>r[0]==='tonkotsu');   // 九州
-    if(la>42.8&&la<43.25&&ln>141.1&&ln<141.6)return RAMEN_TYPES.find(r=>r[0]==='miso');      // 札幌
+    for(const a of RAMEN_AREAS)if(NegiOSM.km({lat:la,lng:ln},{lat:a[0],lng:a[1]})<=a[2])return RT[a[3]];
+    if(la>30.9&&la<34.1&&ln>128.5&&ln<132.1)return RT.tonkotsu;   // 其他九州地方多半是豚骨
   }
   return null;
 }
 function picHTML(it){
   const pq=picQuery(it);const icon=(KIND[it.kind]||KIND.spot)[0];
   if(!pq)return `<div class="pic">${icon}</div>`;
-  const c=PIC[pq.key];
-  if(c&&c.u)return `<div class="pic has"><img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()"></div>`;
-  return `<div class="pic" data-pk="${esc(pq.key)}" data-id="${esc(it.id)}">${icon}</div>`;
+  const c=PIC[pq.key];const lb=pq.label?`<span class="pl">${esc(pq.label)}</span>`:'';
+  if(c&&c.u)return `<div class="pic has">${lb}<img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()"></div>`;
+  return `<div class="pic" data-pk="${esc(pq.key)}" data-id="${esc(it.id)}">${lb}${icon}</div>`;
 }
 const picBusy={};let picRun=0;const picQ=[];
 function picPump(){
@@ -2461,7 +2497,7 @@ function picPump(){
       PIC[job.key]={u:(w&&w.img)||'',t:Date.now()};picSave();
       if(w&&w.img)document.querySelectorAll('.pic[data-pk="'+CSS.escape(job.key)+'"]').forEach(el=>{
         el.classList.add('has');el.removeAttribute('data-pk');
-        el.innerHTML=`<img src="${esc(w.img)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()">`;
+        const lb=el.querySelector('.pl');el.innerHTML=(lb?lb.outerHTML:'')+`<img src="${esc(w.img)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()">`;
       });
     }).catch(()=>{delete picBusy[job.key];}).finally(()=>{picRun--;picPump();});
   }
@@ -2506,10 +2542,21 @@ function cloudLine(){
   return window.claude?'📱 行程只存在這個瀏覽器':'📱 行程存在這支手機裡';
 }
 const WX={};
+// 每天用「當天去的地方」的天氣和氣溫：當天行程地點的中心 → 當天的城市 → 第一個城市
+function dayWxLoc(t,i){
+  const d=t.days[i];const pts=d?dayItems(d).filter(x=>isNum(x.lat)&&isNum(x.lng)):[];
+  const r=v=>Math.round(v*10)/10;   // 約 10 公里一格，同一區的天數共用
+  if(pts.length)return {lat:r(pts.reduce((a,x)=>a+x.lat,0)/pts.length),lng:r(pts.reduce((a,x)=>a+x.lng,0)/pts.length)};
+  const cs=(t.cities||[]).filter(c=>c&&isNum(c.lat)&&isNum(c.lng));const nm=t.dayCity&&t.dayCity[i];
+  const c=cs.find(c=>c.name===nm)||cs[0];
+  return c?{lat:r(c.lat),lng:r(c.lng)}:null;
+}
 function wxOf(t,i){
   if(!freeOK()||!t.startDate)return '';
-  const k=t.id+t.startDate;
-  if(WX[k]===undefined){WX[k]=null;(async()=>{const c=await osmCenter(t);if(!c)return;const w=await NegiOSM.weather(c,t.startDate,t.days.length);if(w){WX[k]=w;render();}})();}
+  const loc=dayWxLoc(t,i);
+  if(!loc){const k0='city:'+t.id;if(WX[k0]===undefined){WX[k0]=null;osmCenter(t).then(c=>{if(c)render();});}return '';}
+  const k=loc.lat+','+loc.lng+'|'+t.startDate+'|'+t.days.length;
+  if(WX[k]===undefined){WX[k]=null;NegiOSM.weather(loc,t.startDate,t.days.length).then(w=>{if(w){WX[k]=w;render();}});}
   const w=WX[k]&&WX[k][i];return w?`<span class="tiny">${w.icon} ${w.min}–${w.max}°${w.rain!=null?' ☔'+w.rain+'%':''}</span>`:'';
 }
 function vHome(){
