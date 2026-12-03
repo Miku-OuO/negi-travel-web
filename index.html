@@ -87,6 +87,8 @@ textarea.inp{min-height:70px;resize:vertical}
 .item .pic{width:76px;height:76px;border-radius:12px;flex:none;align-self:center;background:var(--soft);display:grid;place-items:center;font-size:28px;overflow:hidden;opacity:.85}
 .item .pic{position:relative}
 .item .pic img{width:100%;height:100%;object-fit:cover;display:block;animation:picIn .35s ease}
+.item .pic.art svg{width:100%;height:100%;display:block}
+.item .pic.art .pl{background:rgba(255,255,255,.88);color:var(--deep);padding:2px 4px}
 .item .pic .pl{position:absolute;left:0;right:0;bottom:0;z-index:1;font-size:10.5px;line-height:1.25;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.62));padding:8px 4px 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .pic.has{opacity:1;background:#eee}
 @keyframes picIn{from{opacity:0}to{opacity:1}}
@@ -2321,7 +2323,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.6.6';
+const APP_VER='v1.6.7';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -2407,7 +2409,8 @@ function picQuery(it){
     const txt=nm+' '+(it.nameJa||'')+' '+(it.note||'');
     const f=(isRamenShop(txt)&&J.foodByKey('ramen'))||J.findFood(txt)||shopFood(txt)||(it.kind==='cafe'?J.foodByKey('sweets'):null);
     if(!f)return null;
-    if(f[0]==='ramen'||f[0]==='tsukemen'){const r=ramenType(it)||(f[0]==='tsukemen'?RT.tsukemen:null);if(r)return {key:'food:ramen3-'+r[0],q:{wikipedia:r[2][0]},alt:r[2].slice(1),ramen:true,label:r[1]};}
+    if(f[0]==='ramen'||f[0]==='tsukemen'){const r=ramenType(it)||(f[0]==='tsukemen'?RT.tsukemen:null);if(r)return {key:'food:ramen3-'+r[0],q:{wikipedia:r[2][0]},alt:r[2].slice(1),ramen:true,label:r[1]};
+      return {art:RAMEN_ART,label:'拉麵'};}   // 看不出口味：放卡通圖，不放可能是錯口味的照片
     return {key:'food:'+f[0],q:{wikipedia:'ja:'+f[2]}};
   }
   if(/^(早餐|午餐|晚餐|點心|宵夜)：/.test(nm))return null;
@@ -2474,10 +2477,14 @@ function ramenType(it){
   }
   return null;
 }
+// 口味不明的拉麵用的卡通圖（原創、直接畫在程式裡，不用網路）
+const RAMEN_ART='<svg aria-hidden="true" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#FFF6E8"/><g fill="none" stroke="#E6C9A8" stroke-width="3" stroke-linecap="round"><path d="M34 22c-4-5 4-8 0-13"/><path d="M50 20c-4-5 4-8 0-13"/><path d="M66 22c-4-5 4-8 0-13"/></g><ellipse cx="50" cy="50" rx="40" ry="11" fill="#F7B267"/><g stroke="#FFE08A" stroke-width="3" fill="none" stroke-linecap="round"><path d="M18 51q5-4 10 0t10 0t10 0t10 0t10 0t10 0t9 0"/><path d="M22 56q5-4 10 0t10 0t10 0t10 0t10 0t9 0"/></g><rect x="22" y="36" width="12" height="17" rx="2" fill="#2F4F3A" transform="rotate(-12 28 44)"/><circle cx="44" cy="46" r="9" fill="#E9967A"/><circle cx="44" cy="46" r="6" fill="#F4B8A2"/><ellipse cx="62" cy="46" rx="8" ry="6.5" fill="#fff"/><circle cx="62" cy="46.5" r="3.6" fill="#FFB627"/><circle cx="75" cy="50" r="6" fill="#fff"/><path d="M75 50m-3 0a3 3 0 1 1 3 3" stroke="#FF8FAB" stroke-width="1.6" fill="none"/><g fill="#7BC67E"><circle cx="54" cy="54" r="1.8"/><circle cx="36" cy="56" r="1.6"/><circle cx="68" cy="55" r="1.6"/><circle cx="50" cy="40" r="1.5"/></g><path d="M10 50h80q-2 30-40 34q-38-4-40-34z" fill="#39C5BB"/><path d="M10 50h80" stroke="#2BA89F" stroke-width="2.5" stroke-linecap="round"/><g fill="none" stroke="#fff" stroke-width="2" opacity=".55"><path d="M20 62h8v6h6v-6h8v6h6v-6h8v6h6v-6h8v6h4"/></g><g fill="#2E3A3A"><path d="M38 72q3-3 6 0" stroke="#2E3A3A" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M56 72q3-3 6 0" stroke="#2E3A3A" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M47 76q3 2.5 6 0" stroke="#2E3A3A" stroke-width="1.8" fill="none" stroke-linecap="round"/></g><circle cx="33" cy="76" r="3" fill="#FF8FAB" opacity=".6"/><circle cx="67" cy="76" r="3" fill="#FF8FAB" opacity=".6"/><rect x="38" y="86" width="24" height="5" rx="2.5" fill="#2BA89F"/></svg>';
 function picHTML(it){
   const pq=picQuery(it);const icon=(KIND[it.kind]||KIND.spot)[0];
   if(!pq)return `<div class="pic">${icon}</div>`;
-  const c=PIC[pq.key];const lb=pq.label?`<span class="pl">${esc(pq.label)}</span>`:'';
+  const lb=pq.label?`<span class="pl">${esc(pq.label)}</span>`:'';
+  if(pq.art)return `<div class="pic has art">${lb}${pq.art}</div>`;
+  const c=PIC[pq.key];
   if(c&&c.u)return `<div class="pic has">${lb}<img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()"></div>`;
   return `<div class="pic" data-pk="${esc(pq.key)}" data-id="${esc(it.id)}">${lb}${icon}</div>`;
 }
