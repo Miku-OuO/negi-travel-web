@@ -83,6 +83,11 @@ textarea.inp{min-height:70px;resize:vertical}
 .item .ja{font-size:12px;color:var(--sub)}
 .item .note{font-size:13px;margin-top:3px}
 .item .tm{font-size:12px;color:var(--deep);font-weight:700}
+.item .grow{min-width:0}
+.item .pic{width:76px;height:76px;border-radius:12px;flex:none;align-self:center;background:var(--soft);display:grid;place-items:center;font-size:28px;overflow:hidden;opacity:.85}
+.item .pic img{width:100%;height:100%;object-fit:cover;display:block;animation:picIn .35s ease}
+.item .pic.has{opacity:1;background:#eee}
+@keyframes picIn{from{opacity:0}to{opacity:1}}
 .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--deep);margin-right:4px;vertical-align:1px}
 .badge.pin{background:#FFF1C7;color:#8A6200}
 .badge.vis{background:#FFE3EA;color:#B23A5B}
@@ -2314,8 +2319,8 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.6.2';
-const APP_DATE='2026-11-30';
+const APP_VER='v1.6.3';
+const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
 function animOn(){try{return localStorage.getItem(ANIM_LS)!=='off';}catch(e){return true;}}
@@ -2385,6 +2390,57 @@ function vTitle(){
 /* 過場站姿：六個角色輪流 */
 const ROT=['miku','rin','len','luka','kaito','meiko'];let ROT_I=1;
 function nextChara(){for(let k=0;k<ROT.length;k++){const id=ROT[ROT_I++%ROT.length];const d=S.images[id]||BUILTIN_AVATAR[id];if(d)return d;}return '';}
+/* ===================== 行程照片（維基百科／維基共享資源） ===================== */
+const PIC=(()=>{try{return JSON.parse(localStorage.getItem('negi-pics')||'{}');}catch(e){return {};}})();
+let picSaveT=0;
+function picSave(){clearTimeout(picSaveT);picSaveT=setTimeout(()=>{try{const ks=Object.keys(PIC);if(ks.length>600)ks.slice(0,ks.length-600).forEach(k=>delete PIC[k]);localStorage.setItem('negi-pics',JSON.stringify(PIC));}catch(e){}},500);}
+const PIC_SKIP=/^(自由散步|晚上自由活動|自由活動|回住宿|園內午餐)/;
+function picQuery(it){
+  const nm=String(it.name||'');
+  if(!nm||PIC_SKIP.test(nm))return null;
+  if(it.wikidata)return {key:'wd:'+it.wikidata,q:{wikidata:it.wikidata}};
+  if(it.wikipedia)return {key:'wp:'+it.wikipedia,q:{wikipedia:it.wikipedia}};
+  const J=window.JP_FOOD;
+  if(J&&(isFoody(it)||it.kind==='cafe')){
+    const f=J.findFood(nm+' '+(it.note||''))||(it.kind==='cafe'?J.foodByKey('sweets'):null);
+    return f?{key:'food:'+f[0],q:{wikipedia:'ja:'+f[2]}}:null;
+  }
+  if(/^(早餐|午餐|晚餐|點心|宵夜)：/.test(nm))return null;
+  const n=it.nameJa||nm;return {key:'nm:'+n,q:{wikipedia:'ja:'+n}};
+}
+function picHTML(it){
+  const pq=picQuery(it);const icon=(KIND[it.kind]||KIND.spot)[0];
+  if(!pq)return `<div class="pic">${icon}</div>`;
+  const c=PIC[pq.key];
+  if(c&&c.u)return `<div class="pic has"><img src="${esc(c.u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()"></div>`;
+  return `<div class="pic" data-pk="${esc(pq.key)}" data-id="${esc(it.id)}">${icon}</div>`;
+}
+const picBusy={};let picRun=0;const picQ=[];
+function picPump(){
+  while(picRun<3&&picQ.length){
+    const job=picQ.shift();picRun++;
+    Promise.race([NegiOSM.wiki(job.q),new Promise(r=>setTimeout(()=>r(undefined),9000))]).then(w=>{
+      if(w===undefined){delete picBusy[job.key];return;}           // 逾時：下次再試
+      PIC[job.key]={u:(w&&w.img)||'',t:Date.now()};picSave();
+      if(w&&w.img)document.querySelectorAll('.pic[data-pk="'+CSS.escape(job.key)+'"]').forEach(el=>{
+        el.classList.add('has');el.removeAttribute('data-pk');
+        el.innerHTML=`<img src="${esc(w.img)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has');this.remove()">`;
+      });
+    }).catch(()=>{delete picBusy[job.key];}).finally(()=>{picRun--;picPump();});
+  }
+}
+function fillPics(){
+  if(window.claude&&!window.NegiNative)return;   // Claude 版不能連外部網站
+  const t=curTrip();if(!t)return;
+  const byId={};t.days.forEach(d=>dayItems(d).forEach(it=>byId[it.id]=it));
+  document.querySelectorAll('.pic[data-pk]').forEach(el=>{
+    const k=el.getAttribute('data-pk');const c=PIC[k];
+    if(c&&!c.u&&Date.now()-c.t<864e5)return;           // 找不到照片的，一天內不重找
+    if(picBusy[k])return;const it=byId[el.getAttribute('data-id')];if(!it)return;
+    const pq=picQuery(it);if(!pq)return;picBusy[k]=1;picQ.push(pq);
+  });
+  picPump();
+}
 function render(){
   const app=$('#app');
   if(S.view==='title'){if(!$('#titleScr')){document.documentElement.style.setProperty('--main','#39C5BB');app.innerHTML=vTitle();}return;}
@@ -2400,6 +2456,7 @@ function render(){
   const keepY=window.scrollY;
   app.innerHTML=h;
   if(render.keep){window.scrollTo(0,keepY);}render.keep=true;
+  if(S.view==='trip')setTimeout(fillPics,0);
 }
 function topbar(title,{back=null,right=''}={}){
   return `<div class="top">${back?`<button class="icon-btn" data-act="${back}" aria-label="返回">‹</button>`:''}<h1>${title}</h1>${right}</div>`;
@@ -2533,7 +2590,7 @@ function vPlan(t){
         <div class="nm">${esc(it.name)}</div>${it.nameJa&&it.nameJa!==it.name?`<div class="ja">${esc(it.nameJa)}</div>`:''}
         ${it.note?`<div class="note">${esc(it.note)}</div>`:''}
         <div style="margin-top:4px">${it.pinned?'<span class="badge pin">📌 固定</span>':''}${it.by==='user'?'<span class="badge user">我加的</span>':it.by==='osm'?'<span class="badge">🗺️ 地圖推薦</span>':it.by==='osm-ai'?'<span class="badge">🤖 AI 從地圖挑選</span>':'<span class="badge">AI 推薦</span>'}${v?`<span class="badge vis">${v.status==='never'?'去過・不想再去':'去過・值得再去'}</span>`:''}${gap!=null?`<span class="badge vis">⚠️ 離上一餐只隔 ${gap} 分，可能吃不下</span>`:''}${it.locating?'<span class="badge">📍 定位中…</span>':(!isNum(it.lat)?'<span class="badge vis">位置未知</span>':'')}</div>
-      </div></button>`;
+      </div>${picHTML(it)}</button>`;
       prev=it;
     }
     h+=`</div>`;
