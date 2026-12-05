@@ -2419,7 +2419,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.4';
+const APP_VER='v1.7.5';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -2731,7 +2731,7 @@ function vNew(){
   <div class="field row between"><div><label>出發日</label><input class="inp" type="date" id="nDate" value="${ds}" style="width:170px"></div>
     <div><label>天數</label><div class="stepper"><button data-act="step" data-t="nDays" data-d="-1">－</button><input id="nDays" value="5" inputmode="numeric"><button data-act="step" data-t="nDays" data-d="1">＋</button></div></div></div>
   ${flightFields(null)}
-  <div class="field"><label>🏨 住宿（選填，可以加好幾間，例如前 3 晚住大阪、後 2 晚住京都）</label><div id="nStays">${stayRowHTML(0,4)}</div><button class="btn ghost sm" data-act="addStayRow">＋ 再加一間住宿</button></div>
+  <div class="field"><label>🏨 住宿（選填，可以加好幾間，例如前 3 晚住大阪、後 2 晚住京都）</label><div id="nStays">${stayRowHTML(0,'')}</div><button class="btn ghost sm" data-act="addStayRow">＋ 再加一間住宿</button></div>
   <div class="field"><label>跟誰去？</label><div class="chips" data-single="1" id="nGroup">${Object.entries(GROUPS).map(([k,v],i)=>`<button class="chip ${i===1?'on':''}" data-act="chip" data-v="${k}">${v[0]}</button>`).join('')}</div></div>
   <div class="field"><label>人數</label><div class="stepper"><button data-act="step" data-t="nPeople" data-d="-1">－</button><input id="nPeople" value="2" inputmode="numeric"><button data-act="step" data-t="nPeople" data-d="1">＋</button></div></div>
   <div class="field"><label>喜歡什麼？（可複選）</label><div class="chips" id="nTags">${TAGS.map(x=>`<button class="chip ${x==='美食'?'on':''}" data-act="chip" data-v="${x}">${x}</button>`).join('')}</div></div>
@@ -3189,10 +3189,13 @@ function zipLookup(inp){
   const z=String(inp.value).replace(/[^0-9０-９]/g,'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
   if(!z){delete box.dataset.addr;delete box.dataset.lat;delete box.dataset.lng;return say('');}
   if(z.length!==7)return say('郵遞區號是 7 個數字，例如 060-0005');
+  if(box.dataset.zip===z&&box.dataset.addr)return;   // 同一個郵遞區號不用重查
+  delete box.dataset.lat;delete box.dataset.lng;delete box.dataset.addr;   // 換了郵遞區號：舊的位置先清掉
   say('🔍 查詢中…');const cb='__zip'+Date.now();
   window[cb]=async j=>{delete window[cb];const r=j&&j.results&&j.results[0];if(!r)return say('查不到這個郵遞區號，請再確認一次');
     const addr=r.address1+r.address2+r.address3;box.dataset.addr=addr;box.dataset.zip=z;say('📍 '+addr+'（定位中…）');
-    const nm=box.querySelector('[data-k="name"]')||box.querySelector('#sName');if(nm&&!nm.value.trim())nm.value=addr;
+    // 名稱欄是空的、或是上次自動帶入的地址 → 換成新地址；自己打的飯店名稱不動
+    const nm=box.querySelector('[data-k="name"]')||box.querySelector('#sName');if(nm&&(!nm.value.trim()||nm.value===nm.dataset.auto)){nm.value=addr;nm.dataset.auto=addr;}
     // 先用國土地理院的地址搜尋（日本地址最準），找不到再用 Photon，最後至少定位到區／市
     let g=await NegiOSM.gsi(addr).catch(()=>null);
     if(!g||!isNum(g.lat))g=await NegiOSM.photon(r.address3+' '+r.address2+' '+r.address1).catch(()=>null);
@@ -3205,13 +3208,15 @@ function stayRowHTML(from,nights){
   ${zipFieldHTML('')}
   <div class="row" style="margin-top:8px"><input class="inp grow" data-k="name" placeholder="住宿名稱或地點，例如：難波站附近的飯店"><button class="icon-btn" data-act="rmStayRow" style="width:32px;height:32px;font-size:13px" aria-label="刪除這間">✕</button></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><select class="inp" data-k="type" style="width:auto;padding:8px">${Object.entries(STAY_TYPES).map(([k,v])=>`<option value="${k}">${v[0]} ${v[1]}</option>`).join('')}</select>
-  <span class="tiny">Day</span><select class="inp" data-k="from" style="width:64px;padding:8px">${Array.from({length:14},(_,i)=>`<option value="${i}" ${i===from?'selected':''}>${i+1}</option>`).join('')}</select><span class="tiny">入住，住</span><input class="inp" data-k="nights" value="${nights}" inputmode="numeric" style="width:52px;padding:8px;text-align:center"><span class="tiny">晚</span></div></div>`;
+  <span class="tiny">Day</span><select class="inp" data-k="from" style="width:64px;padding:8px">${Array.from({length:14},(_,i)=>`<option value="${i}" ${i===from?'selected':''}>${i+1}</option>`).join('')}</select><span class="tiny">入住，住</span><input class="inp" data-k="nights" value="${nights||''}" placeholder="到最後" inputmode="numeric" style="width:72px;padding:8px;text-align:center"><span class="tiny">晚（空白＝住到下一間或最後一晚）</span></div></div>`;
 }
 function readStayRows(n){
   const maxN=Math.max(1,n-1);const out=[];
   document.querySelectorAll('#nStays .stay-row').forEach(r=>{const g=k=>r.querySelector(`[data-k="${k}"]`).value;const name=g('name').trim();if(!name)return;
-    const from=Math.min(maxN-1,Math.max(0,+g('from')||0));let nights=Math.max(1,+g('nights')||1);if(n>1)nights=Math.min(nights,n-1-from);
+    const from=Math.min(maxN-1,Math.max(0,+g('from')||0));const raw=String(g('nights')).trim();let nights=raw===''?null:Math.max(1,+raw||1);if(n>1&&nights!=null)nights=Math.min(nights,n-1-from);
     const ds=r.dataset;out.push({id:uid(),name,nameJa:'',type:STAY_TYPES[g('type')]?g('type'):'hotel',from,nights,lat:ds.lat?+ds.lat:null,lng:ds.lng?+ds.lng:null,addr:ds.addr||'',zip:ds.zip||''});});
+  // 晚數空白：住到下一間住宿入住前，或住到最後一晚（玩 n 天＝住 n-1 晚）
+  out.sort((a,b)=>a.from-b.from).forEach((x,i)=>{if(x.nights==null){const nx=out.slice(i+1).find(y=>y.from>x.from);x.nights=Math.max(1,(nx?nx.from:Math.max(1,n-1))-x.from);}});
   return out;
 }
 function driveDaysBox(n,sel,show){return `<div id="driveDaysBox" class="${show?'':'hidden'}" style="margin-top:8px"><div class="tiny" style="margin-bottom:6px">點選要自駕的那幾天（沒選的那幾天搭車）：</div><div class="chips" id="driveDays">${Array.from({length:n},(_,i)=>`<button class="chip ${sel.includes(i)?'on':''}" data-act="chip" data-v="${i}">第 ${i+1} 天</button>`).join('')}</div></div>`;}
@@ -3329,7 +3334,7 @@ dep、arr 是各自機場的當地時間（24 小時制）。查不到或不確�
     try{const t=await apiCall('用繁體中文回覆「蔥蔥旅行連線成功！」這幾個字就好。',{timeout:60000});clearInterval(tick);show('✅ 成功！AI 回覆：'+t.trim().slice(0,40)+'\n模型：'+(aiCfg().model||aiCfg().autoModel||'')+'\n連線方式：'+(hasNative()?'手機原生':'瀏覽器'));}
     catch(e){clearInterval(tick);const names={bad_key:'金鑰被拒絕',bad_model:'找不到模型',rate_limited:'免費額度用完或太頻繁',network:'網路連不上',timeout:'太久沒回應',empty_completion:'AI 沒有回覆',upstream_error:'AI 服務出錯'};show('❌ '+(names[e&&e.code]||'失敗')+'\n'+(e&&e.message?e.message:'')+'\n連線方式：'+(hasNative()?'手機原生':'瀏覽器')+'\n（把這段截圖給 Claude）');}
   },
-  addStayRow:()=>{const n=Math.max(1,+$('#nDays').value||1);let next=0;document.querySelectorAll('#nStays .stay-row').forEach(r=>{const f=+r.querySelector('[data-k=from]').value||0,k=+r.querySelector('[data-k=nights]').value||1;next=Math.max(next,f+k);});next=Math.min(next,Math.max(0,n-2));$('#nStays').insertAdjacentHTML('beforeend',stayRowHTML(next,Math.max(1,n-1-next)));},
+  addStayRow:()=>{const n=Math.max(1,+$('#nDays').value||1);let next=0;document.querySelectorAll('#nStays .stay-row').forEach(r=>{const f=+r.querySelector('[data-k=from]').value||0,k=+r.querySelector('[data-k=nights]').value||1;next=Math.max(next,f+k);});next=Math.min(next,Math.max(0,n-2));$('#nStays').insertAdjacentHTML('beforeend',stayRowHTML(next,''));},
   rmStayRow:el=>{const r=el.closest('.stay-row');if(document.querySelectorAll('#nStays .stay-row').length>1)r.remove();else r.querySelectorAll('input').forEach(i=>{if(i.dataset.k==='name')i.value='';});},
   staysSheet:()=>openSheet(staysSheetHTML(curTrip())),
   stayEdit:el=>openSheet(staysSheetHTML(curTrip(),el.dataset.id)),
