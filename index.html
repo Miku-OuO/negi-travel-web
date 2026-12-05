@@ -2419,7 +2419,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.5';
+const APP_VER='v1.7.6';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -3527,6 +3527,16 @@ initAI();
 
 /* 網頁版：加入主畫面、離線也能打開（App 版不用） */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.NegiNative){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+/* 使用人數（只計次數，不記任何個人資料）：每台手機／電腦第一次打開記 1 次「使用者」，每天第一次打開記 1 次「當天人數」
+   計數服務：abacus.jasoncameron.dev（免費、不用帳號）。網頁版只算 github.io 上的，App 版另外算 */
+(function(){try{
+  if(window.claude&&!window.NegiNative)return;
+  const pf=window.NegiNative?'app':(/github\.io$/.test(location.hostname)?'web':null);if(!pf)return;
+  const hit=k=>{try{const im=new Image();im.referrerPolicy='no-referrer';im.src='https://abacus.jasoncameron.dev/hit/negi-travel-miku/'+k+'?t='+Date.now();}catch(e){}};
+  const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(!localStorage.getItem('negi-counted-'+pf)){localStorage.setItem('negi-counted-'+pf,day);hit(pf+'-users');}
+  if(localStorage.getItem('negi-countDay')!==day){localStorage.setItem('negi-countDay',day);hit(pf+'-day-'+day);hit(pf+'-days');}
+}catch(e){}})();
 /* 大家回報的歇業清單：開啟時在背景更新，有變就重畫 */
 try{NegiOSM.loadShared().then(()=>{if(S.view==='trip')render();});}catch(e){}
 /* 換頁動畫用的角色圖先在背景載好，第一次換頁才不會閃 */
