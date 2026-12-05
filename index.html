@@ -962,15 +962,34 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
     const j = await getJSON(`https://photon.komoot.io/reverse?lon=${at.lng}&lat=${at.lat}&radius=${radiusKm}&limit=50${tags}`, { timeout: 10000 });
     const chainOK = type === 'breakfast' ? /松屋|すき家|吉野家|なか卯|コメダ|ドトール/ : type === 'arcade' ? /./ : null;
     return (j.features || []).map(f => { const pr = f.properties || {}; const [lng, lat] = f.geometry.coordinates; return { osm: (pr.osm_type || 'N')[0].toLowerCase() + pr.osm_id, name: pr.name || '', nameJa: pr.name || '', kind: type === 'arcade' ? 'shop' : type === 'snack' ? 'cafe' : 'food', lat, lng, tags: [], cuisine: '', hours: '', score: 0 }; })
-      .filter(r => r.name && r.name !== 'undefined' && (type === 'arcade' || /[\u3040-\u30ff\u3400-\u9fff]/.test(r.name)) && !/閉店|閉業|休業中|廃業|移転|（旧）|\(旧\)|跡$/.test(r.name) && !E.closed.has(r.name) && (!CHAIN.test(r.name) || (chainOK && chainOK.test(r.name))));
+      .filter(r => r.name && r.name !== 'undefined' && (type === 'arcade' || /[\u3040-\u30ff\u3400-\u9fff]/.test(r.name)) && !/閉店|閉業|休業中|廃業|移転|（旧）|\(旧\)|跡$/.test(r.name) && !E.isClosed(r) && (!CHAIN.test(r.name) || (chainOK && chainOK.test(r.name))));
   };
   E.restaurantsNear = async function (at, radiusKm = 0.8) {
     const j = await getJSON(`https://photon.komoot.io/reverse?lon=${at.lng}&lat=${at.lat}&radius=${radiusKm}&limit=40&osm_tag=amenity:restaurant`, { timeout: 10000 });
     return (j.features || []).map(f => { const pr = f.properties || {}; const [lng, lat] = f.geometry.coordinates; return { osm: (pr.osm_type || 'N')[0].toLowerCase() + pr.osm_id, name: pr.name || '', nameJa: pr.name || '', kind: 'food', lat, lng, tags: [], cuisine: '', hours: '', score: 0 }; })
-      .filter(r => r.name && r.name !== 'undefined' && !CHAIN.test(r.name) && !/閉店|閉業|休業中|廃業|移転|（旧）|\(旧\)|跡$/.test(r.name) && !E.closed.has(r.name) && /[\u3040-\u30ff\u3400-\u9fff]/.test(r.name));   // 有日文店名的才用（羅馬拼音的常是重複資料）
+      .filter(r => r.name && r.name !== 'undefined' && !CHAIN.test(r.name) && !/閉店|閉業|休業中|廃業|移転|（旧）|\(旧\)|跡$/.test(r.name) && !E.isClosed(r) && /[\u3040-\u30ff\u3400-\u9fff]/.test(r.name));   // 有日文店名的才用（羅馬拼音的常是重複資料）
   };
   // 使用者回報「這間關了」的店：之後一律不再排
   E.closed = new Set();
+  // 大家回報的歇業清單（放在 GitHub：data/closed.json），所有人排行程都會跳過
+  const SHARED_URL = 'https://miku-ouo.github.io/negi-travel-web/data/closed.json';
+  E.shared = (() => { try { return (JSON.parse(localStorage.getItem('negi-closedShared') || '{}').list) || []; } catch (e) { return []; } })();
+  let sharedAt = (() => { try { return JSON.parse(localStorage.getItem('negi-closedShared') || '{}').t || 0; } catch (e) { return 0; } })(), sharedP = null;
+  E.loadShared = function (force) {
+    if (!force && Date.now() - sharedAt < 3 * 36e5 && E.shared.length) return Promise.resolve(E.shared);   // 3 小時內抓過就不再抓
+    if (sharedP) return sharedP;
+    sharedP = getJSON(SHARED_URL + '?t=' + Math.floor(Date.now() / 36e5), { timeout: 8000 }).then(j => {
+      E.shared = (j && Array.isArray(j.shops) ? j.shops : []).filter(c => c && Array.isArray(c.match) && c.match.length);
+      sharedAt = Date.now(); try { localStorage.setItem('negi-closedShared', JSON.stringify({ t: sharedAt, list: E.shared })); } catch (e) { }
+      return E.shared;
+    }).catch(() => E.shared).finally(() => { sharedP = null; });
+    return sharedP;
+  };
+  E.isClosed = function (r) {
+    if (!r) return false; const nm = r.nameJa || r.name || '';
+    if (E.closed.has(nm) || E.closed.has(r.name)) return true;
+    return E.shared.some(c => c.match.some(m => m && (nm.includes(m) || String(r.name || '').includes(m))) && (c.lat == null || r.lat == null || km(c, r) <= (c.r || 0.5)));
+  };
   // 餐廳不要每次都一樣：分數接近的店隨機挑，最近排過的店扣分（記在手機，最多 200 間）
   E.recent = (() => { try { return new Set(JSON.parse(localStorage.getItem('negi-recentFood') || '[]')); } catch (e) { return new Set(); } })();
   E.remember = function (name) {
@@ -1095,7 +1114,7 @@ ${lines}
       list = (j.features || []).filter(f => (f.properties.countrycode || '').toUpperCase() === 'JP').map(f => { const pr = f.properties, [lng, lat] = f.geometry.coordinates; return { osm: (pr.osm_type || 'N')[0].toLowerCase() + pr.osm_id, name: pr.name || '', nameJa: pr.name || '', lat, lng }; });
     } catch (e) { }
     if (re) { try { list = list.concat((await E.nearbyOf(at, 'meal', 1.5)).filter(r => re.test(r.name))); } catch (e) { } }
-    return list.filter(r => r.name && km(at, r) < 3 && !E.closed.has(r.name) && !/閉店|閉業|移転/.test(r.name));
+    return list.filter(r => r.name && km(at, r) < 3 && !E.isClosed(r) && !/閉店|閉業|移転/.test(r.name));
   };
 
   /* ---------- 3. 交通估算 ---------- */
@@ -1466,7 +1485,7 @@ ${list}
     const all = [], seen = new Set();
     lists.forEach(l => { if (l.status === 'fulfilled') l.value.forEach(p => { if (!seen.has(p.osm)) { seen.add(p.osm); all.push(p); } }); });
     if (!all.length) throw (lists.find(l => l.status === 'rejected') || {}).reason || { code: 'no_data' };
-    const all2 = dropInPark(all); all.length = 0; all.push(...all2);
+    const all2 = dropInPark(all).filter(p => !((p.kind === 'food' || p.kind === 'cafe') && E.isClosed(p))); all.length = 0; all.push(...all2);
     all.foodOK = lists.some(l => l.status === 'fulfilled' && l.value.foodOK);
     return all;
   };
@@ -1872,7 +1891,7 @@ async function osmPlan({mode='fill',dayIdx=null,slot=null}={}){
       const reserved=new Set((t.meals||[]).filter(m=>m.day!=null).map(m=>m.day+':'+(m.slot==='meal'?'dinner':m.slot)));
       const d=plan.days[best];const k=(d.slots.dinner.some(x=>x.fixedEat)||reserved.has(best+':dinner'))?'lunch':'dinner';d.slots[k]=[{id:'e'+uid(),name:nm0,nameJa:g.name||nm0,kind:'food',lat:g.lat,lng:g.lng,stay:60,cost:k==='dinner'?2500:1500,note:'你指定要吃的店',src:'osm',fixedEat:true,osm:'eat:'+nm0}];}
       t.mustEatDone=true;}
-    NegiOSM.closed=new Set(S.profile.closed||[]);
+    NegiOSM.closed=new Set(S.profile.closed||[]);try{await Promise.race([NegiOSM.loadShared(),new Promise(r=>setTimeout(r,4000))]);}catch(e){}
     const nm=plan.days.reduce((n,d)=>n+d.slots.lunch.length+d.slots.dinner.length,0),bt=Math.ceil(nm/4)*1.3;
     const wantN=NegiOSM.assignMeals(plan,Object.assign({},opts,{meals:(t.meals||[]).map(m=>Object.assign({},m,{re:m.re?new RegExp(m.re):null})),local:!!t.local}));
     step('找每一餐附近的餐廳…',66,70,1.3,bt+aiT);
@@ -2400,7 +2419,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.3';
+const APP_VER='v1.7.4';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -2802,7 +2821,7 @@ function vPlan(t){
         <div class="tm">${tm?hm(tm.s)+'–'+hm(tm.e):''}　停留 ${it.stay>=60?(it.stay/60).toFixed(it.stay%60?1:0)+' 小時':it.stay+' 分'}${it.cost?'　約 '+yen(it.cost)+'/人':NegiOSM.isTheme(it)?'　門票另計':''}</div>
         <div class="nm">${esc(it.name)}</div>${it.nameJa&&it.nameJa!==it.name?`<div class="ja">${esc(it.nameJa)}</div>`:''}
         ${it.note?`<div class="note">${esc(it.note)}</div>`:''}
-        <div style="margin-top:4px">${it.pinned?'<span class="badge pin">📌 固定</span>':''}${it.by==='user'?'<span class="badge user">我加的</span>':it.by==='osm'?'<span class="badge">🗺️ 地圖推薦</span>':it.by==='osm-ai'?'<span class="badge">🤖 AI 從地圖挑選</span>':'<span class="badge">AI 推薦</span>'}${v?`<span class="badge vis">${v.status==='never'?'去過・不想再去':'去過・值得再去'}</span>`:''}${gap!=null?`<span class="badge vis">⚠️ 離上一餐只隔 ${gap} 分，可能吃不下</span>`:''}${it.locating?'<span class="badge">📍 定位中…</span>':(!isNum(it.lat)?'<span class="badge vis">位置未知</span>':'')}</div>
+        <div style="margin-top:4px">${it.pinned?'<span class="badge pin">📌 固定</span>':''}${it.by==='user'?'<span class="badge user">我加的</span>':it.by==='osm'?'<span class="badge">🗺️ 地圖推薦</span>':it.by==='osm-ai'?'<span class="badge">🤖 AI 從地圖挑選</span>':'<span class="badge">AI 推薦</span>'}${v?`<span class="badge vis">${v.status==='never'?'去過・不想再去':'去過・值得再去'}</span>`:''}${(it.kind==='food'||it.kind==='cafe')&&!it.mapq&&NegiOSM.isClosed(it)?'<span class="badge vis" style="background:#FFE3E3;color:#C0392B">⚠️ 有人回報已歇業，點這裡換一間</span>':''}${gap!=null?`<span class="badge vis">⚠️ 離上一餐只隔 ${gap} 分，可能吃不下</span>`:''}${it.locating?'<span class="badge">📍 定位中…</span>':(!isNum(it.lat)?'<span class="badge vis">位置未知</span>':'')}</div>
       </div>${picHTML(it)}</button>`;
       prev=it;
     }
@@ -3503,6 +3522,8 @@ initAI();
 
 /* 網頁版：加入主畫面、離線也能打開（App 版不用） */
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.NegiNative){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+/* 大家回報的歇業清單：開啟時在背景更新，有變就重畫 */
+try{NegiOSM.loadShared().then(()=>{if(S.view==='trip')render();});}catch(e){}
 /* 換頁動畫用的角色圖先在背景載好，第一次換頁才不會閃 */
 setTimeout(()=>{try{Object.values(BUILTIN_IMG).forEach(u=>{const im=new Image();im.src=u;});}catch(e){}},2500);
 </script>

@@ -27,6 +27,7 @@ A mobile-first trip planner for Japan. Pick cities, days and who you're travelli
 
 | 版本 | 日期 | 內容 |
 |---|---|---|
+| v1.7.4 | 2026-12-05 | 新增大家共用的「歇業清單」（data/closed.json）：清單上的店所有人排行程都會跳過，已經排進行程的會標「⚠️ 有人回報已歇業」；第一筆：住吉大社的麻幻 |
 | v1.7.3 | 2026-12-05 | 餐廳不再每次都一樣：分數接近的店隨機挑，最近排過的店（手機記最近 200 間）會優先換掉；「換一間」也一樣 |
 | v1.7.2 | 2026-12-05 | 修正郵遞區號查到地址卻「暫時定位不到」：日本地址改用國土地理院的地址搜尋定位（免費、最準），找不到再用其他方式，最後至少定位到區；排行程時找住宿位置也一樣 |
 | v1.7.1 | 2026-12-05 | 航班依「那一天是星期幾」帶出時間（例如 AK179 週三 14:55 起飛，不是平常的 13:25）；修正回程日期在台灣時區會算成前一天；旅途中轉搭的航班也照當天日期查 |
@@ -75,6 +76,10 @@ python3 -m http.server 8000
   - [OSRM](https://project-osrm.org/)：路線
   - [Open-Meteo](https://open-meteo.com/)：天氣
   - [Leaflet](https://leafletjs.com/)、國土地理院地圖：地圖顯示
+
+## 回報歇業的店
+
+發現 App 排到已經關掉的店，可以[開一個 Issue](https://github.com/Miku-OuO/negi-travel-web/issues/new?title=%E6%AD%87%E6%A5%AD%E5%9B%9E%E5%A0%B1%EF%BC%9A&body=%E5%BA%97%E5%90%8D%EF%BC%9A%0A%E5%9C%B0%E9%BB%9E%EF%BC%88%E5%9F%8E%E5%B8%82%E6%88%96%E9%99%84%E8%BF%91%E7%9A%84%E8%BB%8A%E7%AB%99%EF%BC%89%EF%BC%9A%0AGoogle%20%E5%9C%B0%E5%9C%96%E7%B6%B2%E5%9D%80%EF%BC%88%E5%8F%AF%E4%BB%A5%E4%B8%8D%E5%A1%AB%EF%BC%89%EF%BC%9A)告訴我們。確認後會加進 [`data/closed.json`](data/closed.json)，所有人排行程都會自動跳過這間店。
 
 ## 參與貢獻
 
