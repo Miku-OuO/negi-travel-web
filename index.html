@@ -2379,7 +2379,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.0';
+const APP_VER='v1.7.1';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -3078,6 +3078,19 @@ const TW_AP={TPE:'桃園',TSA:'松山（台北）',KHH:'高雄',RMQ:'台中',TNN
 const AL_NAME={BR:'長榮航空',CI:'中華航空',JX:'星宇航空',IT:'台灣虎航',MM:'樂桃航空',GK:'捷星日本',JL:'日本航空',NH:'全日空',AK:'亞洲航空',D7:'亞洲航空 X',FD:'泰國亞洲航空',SL:'泰國獅子航空',UA:'聯合航空',CX:'國泰航空',TR:'酷航',VZ:'泰越捷航空',OD:'馬印航空',AE:'華信航空',AC:'加拿大航空',NU:'日本越洋航空'};
 let _FIDX=null;
 const flNorm=no=>{const m=String(no||'').toUpperCase().replace(/\s+/g,'').match(/^([A-Z0-9]{2})0*(\d{1,4})[A-Z]?$/);return m?m[1]+(+m[2]):'';};
+// 航班表備註裡「週三是 14:55 起飛、17:15 抵達」這種特定星期的時間：依那天是星期幾換成對的時間
+const WD_ZH='日一二三四五六';
+const ymdLocal=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+function flightOnDate(hit,date){
+  if(!hit||!date)return hit;const d=new Date(date+'T00:00:00');if(isNaN(d))return hit;const wd=d.getDay();
+  const re=/週([一二三四五六日、及和至～~\-]+)是\s*(\d{1,2}:\d{2})\s*起飛[、，,]?\s*(\d{1,2}:\d{2})\s*抵達/g;let m;
+  while((m=re.exec(hit.note||''))){
+    const days=new Set();
+    for(const p of m[1].split(/[、及和]/)){const r=p.split(/[至～~\-]/);const a=WD_ZH.indexOf(r[0]),b=WD_ZH.indexOf(r[r.length-1]);if(a<0||b<0)continue;for(let i=a;;i=(i+1)%7){days.add(i);if(i===b)break;}}
+    if(days.has(wd))return Object.assign({},hit,{dep:m[2].padStart(5,'0'),arr:m[3].padStart(5,'0'),special:'週'+WD_ZH[wd]});
+  }
+  return hit;
+}
 function flightFind(no){
   if(!_FIDX){_FIDX={};for(const x0 of FLIGHT_DB.split(';')){const [x,note]=x0.split('|');const [f,a,b]=x.split(' ');_FIDX[flNorm(f)]={note:note||'',no:f,from:a.slice(0,3),dep:a.slice(3,5)+':'+a.slice(5,7),to:b.slice(0,3),arr:b.slice(3,5)+':'+b.slice(5,7),next:/\+1/.test(b)};}
     for(const x of FLIGHT_CS.split(';')){const [c,o]=x.split('=');const r=_FIDX[flNorm(o)];if(r)_FIDX[flNorm(c)]=Object.assign({},r,{op:o});}}
@@ -3179,7 +3192,9 @@ const A={
     const no=inp.value.trim().toUpperCase().replace(/\s+/g,'');if(!no)return toast('先輸入航班號碼');
     const info=$k('mfInfo');const say=m=>{if(info){info.classList.remove('hidden');info.textContent=m;}};
     const fill=(from,dep,to,arr)=>{if(AIRPORTS[from])$k('mfFrom').value=from;if(AIRPORTS[to])$k('mfTo').value=to;if(/^\d{1,2}:\d{2}$/.test(dep||''))setTimeVal($k('mfDep'),dep);if(/^\d{1,2}:\d{2}$/.test(arr||''))setTimeVal($k('mfArr'),arr);};
-    const hit=flightFind(no);
+    const t0=curTrip();const st0=($('#nDate')&&$('#nDate').value)||($('#eDate')&&$('#eDate').value)||(t0&&t0.startDate)||'';const dEl=$k('mfDay');const dn=dEl?+dEl.value:NaN;   // 選單的值是第幾天減 1
+    let mdate='';if(st0&&isNum(dn)){const x=new Date(st0+'T00:00:00');x.setDate(x.getDate()+dn);mdate=ymdLocal(x);}
+    const hit=flightOnDate(flightFind(no),mdate);
     if(hit){fill(hit.from,hit.dep,hit.to,hit.arr);return say(`✈️ ${no}：${apName(hit.from)} ${hit.dep} → ${apName(hit.to)} ${hit.arr}，已幫你填好。請再跟機票確認一次`);}
     if(AI!=='ok'){window.open('https://www.google.com/search?q='+encodeURIComponent(no+' 航班 時刻表'),'_blank');return say('內建航班表只有台日之間的航班，已幫你打開 Google 查「'+no+'」，查到後把機場和時間選好就行');}
     say('🔍 正在查 '+no+' 的時間…（約 10–30 秒）');
@@ -3214,19 +3229,20 @@ const A={
     const info=$(isArr?'#fArrInfo':'#fDepInfo');const say=m=>{if(info){info.classList.remove('hidden');info.textContent=m;}};
     const t=curTrip();const start=($('#nDate')&&$('#nDate').value)||($('#eDate')&&$('#eDate').value)||(t&&t.startDate)||'';
     const nd=+(($('#nDays')||{}).value||(t?t.days.length:1));
-    let date=start;if(start&&!isArr){const x=new Date(start+'T00:00:00');x.setDate(x.getDate()+Math.max(0,nd-1));date=x.toISOString().slice(0,10);}
-    const hit=flightFind(no);
+    let date=start;if(start&&!isArr){const x=new Date(start+'T00:00:00');x.setDate(x.getDate()+Math.max(0,nd-1));date=ymdLocal(x);}   // 用當地日期（toISOString 會變成前一天）
+    const hit=flightOnDate(flightFind(no),date);
+    const dLabel=date?(()=>{const x=new Date(date+'T00:00:00');return (x.getMonth()+1)+'/'+x.getDate()+'（'+WD_ZH[x.getDay()]+'）';})():'';
     if(hit){
       const jpSide=isArr?hit.to:hit.from,wrong=isArr?!AIRPORTS[hit.to]:!AIRPORTS[hit.from];
       if(wrong){return say(`✈️ ${AL_NAME[no.slice(0,2)]||''} ${no}：${apName(hit.from)} ${hit.dep} → ${apName(hit.to)} ${hit.arr}\n⚠️ 這班是${isArr?'從日本飛回台灣':'從台灣飛去日本'}的，好像填反了，${isArr?'應該填在下面「回程」':'應該填在上面「去程」'}`);}
       const sel=$(isArr?'#fArrAp':'#fDepAp'),ti=$(isArr?'#fArrTime':'#fDepTime');
       if(sel)sel.value=apLabel(jpSide);setTimeVal(ti,isArr?hit.arr:hit.dep);
 
-      return say(`✈️ ${AL_NAME[no.slice(0,2)]||''} ${no}${hit.op?'（由 '+hit.op+' 實際飛行）':''}：${apName(hit.from)} ${hit.dep} → ${apName(hit.to)} ${hit.arr}${hit.next?'（隔天）':''}${hit.note?'\n📝 '+hit.note:''}\n已幫你填好${isArr?'抵達':'起飛'}機場和時間。這是航班表的固定時間，偶爾會因季節調整，請再跟機票確認一次`);
+      return say(`✈️ ${AL_NAME[no.slice(0,2)]||''} ${no}${hit.op?'（由 '+hit.op+' 實際飛行）':''}：${apName(hit.from)} ${hit.dep} → ${apName(hit.to)} ${hit.arr}${hit.next?'（隔天）':''}${hit.special?`\n📅 ${dLabel}這班的時間跟平常不一樣，已改用${hit.special}的時間`:''}${hit.note?'\n📝 '+hit.note:''}\n已幫你填好${dLabel?dLabel+'的':''}${isArr?'抵達':'起飛'}機場和時間。這是航班表的固定時間，偶爾會因季節調整，請再跟機票確認一次`);
     }
     if(AI!=='ok'){window.open('https://www.google.com/search?q='+encodeURIComponent(no+' 航班 時刻表'),'_blank');return say('內建航班表裡沒有「'+no+'」，已幫你打開 Google 查，查到後把時間填上面就好');}
     say('🔍 正在查 '+no+' 的時間…（約 10–30 秒）');
-    const prompt=`請上網查詢航班 ${no}${date?'在 '+date:''} 的定期班表。只回 JSON，不要其他文字：
+    const prompt=`請上網查詢航班 ${no}${date?'在 '+date+'（星期'+WD_ZH[new Date(date+'T00:00:00').getDay()]+'）':''} 的定期班表。${date?'有些航班不同星期幾時間不一樣，dep、arr 一定要填「這一天」的時間。':''}只回 JSON，不要其他文字：
 {"found":true,"airline":"航空公司中文名","from":"出發機場三碼","to":"抵達機場三碼","dep":"HH:MM","arr":"HH:MM","days":"每天或飛行星期"}
 dep、arr 是各自機場的當地時間（24 小時制）。查不到或不確定就回 {"found":false}。`;
     try{
