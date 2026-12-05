@@ -971,12 +971,19 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
   };
   // 使用者回報「這間關了」的店：之後一律不再排
   E.closed = new Set();
+  // 餐廳不要每次都一樣：分數接近的店隨機挑，最近排過的店扣分（記在手機，最多 200 間）
+  E.recent = (() => { try { return new Set(JSON.parse(localStorage.getItem('negi-recentFood') || '[]')); } catch (e) { return new Set(); } })();
+  E.remember = function (name) {
+    if (!name) return; E.recent.delete(name); E.recent.add(name);
+    try { localStorage.setItem('negi-recentFood', JSON.stringify([...E.recent].slice(-200))); } catch (e) { }
+  };
+  E.varietyScore = name => Math.random() * 3 - (E.recent.has(name) ? 3 : 0);
   // 換一間：找同一餐附近、還沒用過的真實餐廳；都沒有就改成「在附近吃」
   E.replaceMeal = async function (it, { used = [], slot = 'lunch' } = {}) {
     const u = new Set(used);
     try {
       const list = await E.restaurantsNear(it, 1.0);
-      const pick = list.filter(r => !u.has(r.nameJa) && r.nameJa !== it.nameJa).sort((a, b) => km(it, a) - km(it, b))[0];
+      const pick = list.filter(r => !u.has(r.nameJa) && r.nameJa !== it.nameJa).map(r => ({ r, v: -km(it, r) * 2 + E.varietyScore(r.nameJa) })).sort((a, b) => b.v - a.v).map(x => x.r)[0];
       if (pick) return { name: pick.name, nameJa: pick.nameJa, kind: 'food', lat: pick.lat, lng: pick.lng, osm: pick.osm, note: '附近的餐廳（出發前請點 Google 地圖確認還有營業）', mapq: '' };
     } catch (e) { }
     return { name: (slot === 'dinner' ? '晚餐' : '午餐') + '：附近找吃的', nameJa: '', kind: 'food', lat: it.lat, lng: it.lng, osm: '', note: '點「在 Google 地圖找附近餐廳」', mapq: (slot === 'dinner' ? '夕食 ' : 'ランチ ') + (it.nameJa || it.name || '') };
@@ -994,15 +1001,15 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
             const wl = (await E.dishNear(h.it, h.it.want)).filter(r => !used.has(r.nameJa));
             if (!wl.length) { h.d.slots[h.k][h.idx] = Object.assign({}, h.it, { name: h.it.name + '（附近找）', note: '附近沒找到確定有賣「' + h.it.want.label + '」的店，點「在 Google 地圖找附近餐廳」' }); return; }
             const wre = h.it.want.re ? new RegExp(h.it.want.re) : null;
-            const best = wl.map(r => ({ r, sc: (wre && wre.test(r.name) ? 6 : 0) + E.prefScore(r.name, h.it.mealType, prefs) - km(h.it, r) * 2 })).sort((a, b) => b.sc - a.sc)[0].r;
-            used.add(best.nameJa); filled++;
+            const best = wl.map(r => ({ r, sc: (wre && wre.test(r.name) ? 6 : 0) + E.prefScore(r.name, h.it.mealType, prefs) - km(h.it, r) * 2 + E.varietyScore(r.nameJa) })).sort((a, b) => b.sc - a.sc)[0].r;
+            used.add(best.nameJa); filled++; E.remember(best.nameJa);
             h.d.slots[h.k][h.idx] = { id: h.it.id, name: best.name, nameJa: best.nameJa, kind: h.it.kind, lat: best.lat, lng: best.lng, stay: h.it.stay, cost: h.it.cost, note: '你指定的「' + h.it.want.label + '」（出發前請點 Google 地圖確認還有營業）', osm: best.osm, wikidata: '', wikipedia: '', hours: '', src: 'osm', wantDone: true };
             return;
           }
           const list = await E.nearbyOf(h.it, ty, ty === 'arcade' ? 1.5 : 0.8);
-          const pick = list.filter(r => !used.has(r.nameJa)).map(r => ({ r, sc: E.prefScore(r.name, h.it.mealType, prefs) - km(h.it, r) * 3 })).sort((a, b) => b.sc - a.sc).map(x => x.r)[0];
+          const pick = list.filter(r => !used.has(r.nameJa)).map(r => ({ r, sc: E.prefScore(r.name, h.it.mealType, prefs) - km(h.it, r) * 3 + E.varietyScore(r.nameJa) })).sort((a, b) => b.sc - a.sc).map(x => x.r)[0];
           if (!pick) return;
-          used.add(pick.nameJa); filled++;
+          used.add(pick.nameJa); filled++; E.remember(pick.nameJa);
           const NOTE = { breakfast: '早餐（出發前請確認營業時間）', snack: '點心、甜點', arcade: '電玩、夾娃娃', late: '宵夜' };
           h.d.slots[h.k][h.idx] = { id: h.it.id, name: pick.name, nameJa: pick.nameJa, kind: pick.kind, lat: pick.lat, lng: pick.lng, stay: h.it.stay, cost: h.it.cost, note: (NOTE[h.it.mealType] || '附近的餐廳') + '（出發前請點 Google 地圖確認還有營業）', osm: pick.osm, wikidata: '', wikipedia: '', hours: '', src: 'osm' };
         } catch (e) { E.log('meal', e); }
@@ -1226,8 +1233,10 @@ ${lines}
     const pickBest = (list, at, avoidSet, maxKm = 1.5) => {   // 附近有名的店優先，沒有再挑最近的
       const near = list.filter(f => !avoidSet.has(f.osm) && km(at, f) < maxKm);
       if (!near.length) return null;
-      near.sort((a, b) => (b.score - a.score) || (km(at, a) - km(at, b)));
-      avoidSet.add(near[0].osm); return near[0];
+      // 有名程度＋近不近＋隨機（每次排都有機會看到不同的店；最近排過的扣分）
+      const sc = f => (f.score || 0) * 1.5 - km(at, f) * 2 + E.varietyScore(f.nameJa || f.name);
+      const best = near.map(f => ({ f, v: sc(f) })).sort((a, b) => b.v - a.v)[0].f;
+      avoidSet.add(best.osm); E.remember(best.nameJa || best.name); return best;
     };
     const pickNear = (list, at, avoidSet, maxKm = 2) => { let best = null, bd = 1e9; for (const f of list) { if (avoidSet.has(f.osm)) continue; if (km(at, f) > maxKm) continue; const d = km(at, f) - (f.cuisine ? .15 : 0); if (d < bd) { bd = d; best = f; } } if (best) avoidSet.add(best.osm); return best; };
 
@@ -2391,7 +2400,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.2';
+const APP_VER='v1.7.3';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
