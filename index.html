@@ -3,7 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>蔥蔥旅行</title>
+<title>蔥蔥旅行｜日本自由行行程規劃（免費・一鍵排行程）</title>
+<meta name="description" content="免費的日本自由行行程規劃工具：輸入城市、天數和興趣，一鍵排出每天的景點、午餐晚餐和交通路線，附天氣預報、花費試算、周遊券比較，還能分享到 LINE、匯出 PDF。">
+<meta name="keywords" content="日本自由行,日本行程規劃,行程規劃工具,東京行程,大阪行程,京都行程,九州行程,北海道行程,沖繩行程,拉麵,蔥蔥旅行">
+<link rel="canonical" href="https://miku-ouo.github.io/negi-travel-web/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="蔥蔥旅行">
+<meta property="og:title" content="蔥蔥旅行｜日本自由行行程規劃">
+<meta property="og:description" content="免費的日本自由行行程規劃工具：輸入城市、天數和興趣，一鍵排出每天的景點、午餐晚餐和交通路線，附天氣預報、花費試算、周遊券比較，還能分享到 LINE、匯出 PDF。">
+<meta property="og:url" content="https://miku-ouo.github.io/negi-travel-web/">
+<meta property="og:image" content="https://miku-ouo.github.io/negi-travel-web/icons/icon-512.png">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"蔥蔥旅行","alternateName":"Negi Travel","url":"https://miku-ouo.github.io/negi-travel-web/","description":"免費的日本自由行行程規劃工具：輸入城市、天數和興趣，一鍵排出每天的景點、午餐晚餐和交通路線，附天氣預報、花費試算、周遊券比較，還能分享到 LINE、匯出 PDF。","applicationCategory":"TravelApplication","operatingSystem":"Web, Android","inLanguage":"zh-Hant","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}}</script>
 <meta name="theme-color" content="#39C5BB">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -276,6 +288,11 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
 </head>
 <body>
 <div id="app"></div>
+<noscript><div style="padding:20px;line-height:1.7">
+<h1>蔥蔥旅行｜日本自由行行程規劃</h1>
+<p>蔥蔥旅行是免費的日本旅遊行程規劃工具。輸入要去的城市（東京、大阪、京都、福岡、札幌、沖繩、名古屋、金澤、長崎…）、天數、步調和興趣，就會用 OpenStreetMap 的真實地點資料，自動排好每天的上午、午餐、下午、晚餐和晚上的行程。</p>
+<ul><li>依親子、長輩、朋友、情侶調整步行距離與景點</li><li>每天的路線、交通方式、計程車費估算，可開 Google 地圖或 Yahoo!乗換案内</li><li>每天當地的天氣與降雨機率</li><li>住宿、花費紀錄與周遊券試算</li><li>拉麵細分約 30 種口味，餐廳每次推薦不同家</li><li>一鍵分享到 LINE、匯出 A4 行程表 PDF</li></ul>
+<p>請開啟 JavaScript 使用。</p></div></noscript>
 <div class="sheet-bg" id="sheetBg" data-act="closeSheet"></div>
 <div class="sheet" id="sheet"></div>
 <div class="ai-bg" id="aiBg">
@@ -2421,7 +2438,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.7';
+const APP_VER='v1.7.8';
 const APP_DATE='2026-12-05';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';

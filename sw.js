@@ -1,6 +1,6 @@
 // 蔥蔥旅行：讓網頁版可以「加入主畫面」、沒網路時也能打開
 // 主程式（index.html）先上網拿最新版，拿不到才用存起來的；圖片、圖示用存起來的，比較快
-const CACHE = 'negi-v1.7.4';
+const CACHE = 'negi-v1.7.8';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
