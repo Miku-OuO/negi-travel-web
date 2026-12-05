@@ -27,6 +27,7 @@ A mobile-first trip planner for Japan. Pick cities, days and who you're travelli
 
 | 版本 | 日期 | 內容 |
 |---|---|---|
+| v1.7.2 | 2026-12-05 | 修正郵遞區號查到地址卻「暫時定位不到」：日本地址改用國土地理院的地址搜尋定位（免費、最準），找不到再用其他方式，最後至少定位到區；排行程時找住宿位置也一樣 |
 | v1.7.1 | 2026-12-05 | 航班依「那一天是星期幾」帶出時間（例如 AK179 週三 14:55 起飛，不是平常的 13:25）；修正回程日期在台灣時區會算成前一天；旅途中轉搭的航班也照當天日期查 |
 | v1.7.0 | 2026-12-05 | 主題樂園（環球影城、迪士尼…）排一整天，園內設施（任天堂世界等）不另外排，門票顯示「門票另計」；時間改成 5 分鐘為單位；照片自動避開 Logo、地圖；新增「分享行程」可傳到 LINE；角色圖拆成獨立檔案，網頁版變快（1.48MB → 0.4MB）；網頁版可加入主畫面、沒網路也能打開 |
 | v1.6.8 | 2026-12-03 | 修正披薩店等非日本料理顯示拉麵碗：新增披薩、漢堡、義大利麵、咖啡、麵包、中華、韓式、泰式、印度等料理的照片和圖示；每種料理左邊的小圖示也改成對應的（🍣🥩🍕☕…），看不出是什麼料理就用 🍽️ |
@@ -67,6 +68,8 @@ python3 -m http.server 8000
 - 使用的公開服務：
   - [OpenStreetMap](https://www.openstreetmap.org/)（Overpass API、Nominatim）：景點與餐廳
   - [Photon](https://photon.komoot.io/)：地點搜尋
+  - [國土地理院 地址搜尋](https://msearch.gsi.go.jp/)：日本地址定位
+  - [zipcloud](https://zipcloud.ibsnet.co.jp/)：郵遞區號查地址
   - [Wikidata](https://www.wikidata.org/)：景點補充資料
   - [OSRM](https://project-osrm.org/)：路線
   - [Open-Meteo](https://open-meteo.com/)：天氣

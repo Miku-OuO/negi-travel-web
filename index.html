@@ -730,8 +730,20 @@ body.printing #printView{display:block;color:#1f2a2e;font-size:12.5px;line-heigh
     }
     return [...new Set(out)].slice(0, 5);
   };
+  // 日本地址（例如「大阪府大阪市西成区花園南」）用國土地理院的地址搜尋：免費、不用金鑰，日本地址最準
+  // Photon／Nominatim 對連在一起寫的日文地址常常找不到
+  const ADDR_RE = /(都|道|府|県).{0,12}(市|区|町|村|郡)|(市|区).{1,12}(丁目|番|町|通|条|南|北|東|西)/;
+  E.isAddress = q => ADDR_RE.test(String(q || ''));
+  E.gsi = async function (q) {
+    q = String(q || '').replace(/[〒\s　]/g, ''); if (!q) return null;
+    const j = await getJSON('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q), { timeout: 10000 });
+    const f = Array.isArray(j) && j[0]; if (!f || !f.geometry) return null;
+    const [lng, lat] = f.geometry.coordinates; if (!isFinite(lat) || !isFinite(lng)) return null;
+    return { lat: +lat, lng: +lng, name: (f.properties && f.properties.title) || q, src: 'gsi' };
+  };
   E.locate = async function (q, { near, city } = {}) {
     const c = E.parseCoords(q); if (c) return c;
+    if (E.isAddress(q)) { try { const r = await E.gsi(q); if (r) return r; } catch (e) { E.log('gsi', e); } }
     const vs = E.variants(q);
     // Photon 比較會猜錯字，先用；同時排 Nominatim 第一個寫法
     for (const v of vs) { try { const r = await E.photon(v, { near }); if (r) return r; } catch (e) { E.log('photon', e); } }
@@ -2379,7 +2391,7 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.1';
+const APP_VER='v1.7.2';
 const APP_DATE='2026-12-03';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
@@ -3153,7 +3165,11 @@ function zipLookup(inp){
   window[cb]=async j=>{delete window[cb];const r=j&&j.results&&j.results[0];if(!r)return say('查不到這個郵遞區號，請再確認一次');
     const addr=r.address1+r.address2+r.address3;box.dataset.addr=addr;box.dataset.zip=z;say('📍 '+addr+'（定位中…）');
     const nm=box.querySelector('[data-k="name"]')||box.querySelector('#sName');if(nm&&!nm.value.trim())nm.value=addr;
-    let g=await NegiOSM.photon(addr).catch(()=>null);if(!g||!isNum(g.lat))g=await NegiOSM.photon(r.address1+r.address2).catch(()=>null);
+    // 先用國土地理院的地址搜尋（日本地址最準），找不到再用 Photon，最後至少定位到區／市
+    let g=await NegiOSM.gsi(addr).catch(()=>null);
+    if(!g||!isNum(g.lat))g=await NegiOSM.photon(r.address3+' '+r.address2+' '+r.address1).catch(()=>null);
+    if(!g||!isNum(g.lat))g=await NegiOSM.gsi(r.address1+r.address2).catch(()=>null);
+    if(!g||!isNum(g.lat))g=await NegiOSM.photon(r.address1+r.address2).catch(()=>null);
     if(g&&isNum(g.lat)){box.dataset.lat=g.lat;box.dataset.lng=g.lng;say('📍 '+addr+'　✅ 已定位，行程會以這裡為中心排');}else say('📍 '+addr+'（暫時定位不到，排行程時會再找一次）');};
   const sc=document.createElement('script');sc.src=`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${z}&callback=${cb}`;sc.onerror=()=>say('連不上郵遞區號查詢服務，稍後再試');document.head.appendChild(sc);setTimeout(()=>sc.remove(),20000);}
 function stayRowHTML(from,nights){
