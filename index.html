@@ -2439,8 +2439,8 @@ ${rows.join('\n')}
 /* ===================== 畫面 ===================== */
 function setTheme(){const g=activeGuide();document.documentElement.style.setProperty('--main',g.color);}
 // 版本號：每次更新都要改這兩行
-const APP_VER='v1.7.8';
-const APP_DATE='2026-12-05';
+const APP_VER='v1.7.9';
+const APP_DATE='2026-12-11';
 /* ===================== 換頁過場 ===================== */
 const ANIM_LS='negi-anim';
 function animOn(){try{return localStorage.getItem(ANIM_LS)!=='off';}catch(e){return true;}}
@@ -2682,7 +2682,7 @@ function fillPics(){
   });
   picPump();
 }
-const USAGE={users:0,today:0};
+const USAGE=(()=>{try{const c=JSON.parse(localStorage.getItem('negi-usage')||'null');if(c&&c.users)return{users:+c.users||0,today:c.day===new Date().toDateString()?(+c.today||0):0};}catch(e){}return{users:0,today:0};})();
 function render(){
   const app=$('#app');
   if(S.view==='title'){if(!$('#titleScr')){document.documentElement.style.setProperty('--main','#39C5BB');app.innerHTML=vTitle();}return;}
@@ -3562,9 +3562,15 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.NegiNativ
 /* 首頁最下面顯示使用人數（網頁版＋App 版加總）；抓不到就不顯示 */
 setTimeout(async()=>{try{
   const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const get=k=>fetch('https://abacus.jasoncameron.dev/get/negi-travel-miku/'+k,{cache:'no-store'}).then(r=>r.ok?r.json():{value:0}).then(j=>+j.value||0).catch(()=>0);
+  /* 抓不到回 null（不是 0），失敗時保留上次的數字，不會整行消失；失敗會再試幾次 */
+  const get1=k=>fetch('https://abacus.jasoncameron.dev/get/negi-travel-miku/'+k,{cache:'no-store'}).then(r=>r.status===404?{value:0}:r.ok?r.json():null).then(j=>j?(+j.value||0):null).catch(()=>null);
+  const get=async k=>{for(let i=0;i<3;i++){const v=await get1(k);if(v!==null)return v;await new Promise(r=>setTimeout(r,2000*(i+1)));}return null;};
   const [wu,au,wd,ad]=await Promise.all(['web-users','app-users','web-day-'+day,'app-day-'+day].map(get));
-  USAGE.users=wu+au;USAGE.today=wd+ad;if(USAGE.users&&S.view==='home'&&!$('#titleScr'))render();
+  let ch=false;
+  if(wu!==null&&au!==null&&wu+au>=USAGE.users){USAGE.users=wu+au;ch=true;}
+  if(wd!==null&&ad!==null){USAGE.today=wd+ad;ch=true;}
+  if(ch){try{localStorage.setItem('negi-usage',JSON.stringify({users:USAGE.users,today:USAGE.today,day:new Date().toDateString()}));}catch(e){}}
+  if(USAGE.users&&S.view==='home'&&!$('#titleScr'))render();
 }catch(e){}},1800);
 /* 大家回報的歇業清單：開啟時在背景更新，有變就重畫 */
 try{NegiOSM.loadShared().then(()=>{if(S.view==='trip')render();});}catch(e){}
